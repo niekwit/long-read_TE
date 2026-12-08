@@ -43,27 +43,41 @@ def read_gtf(path, up, down):
             else:
                 ps, pe = start - up, start + down
             trees["promoter"][chrom].addi(max(0, ps), max(pe, ps + 1), gene)
-    # sorted gene bodies per chromosome for nearest-gene lookups
+    # transcripts sorted by start and by end, for exact nearest-gene lookups
     bodies = {}
     for chrom, t in trees["transcript"].items():
-        iv = sorted((i.begin, i.end, i.data) for i in t)
-        bodies[chrom] = ([x[0] for x in iv], iv)
+        by_start = sorted((i.begin, i.end, i.data) for i in t)
+        by_end = sorted((i.end, i.begin, i.data) for i in t)
+        bodies[chrom] = (
+            t,
+            [x[0] for x in by_start],
+            by_start,
+            [x[0] for x in by_end],
+            by_end,
+        )
     return trees, bodies
 
 
 def nearest(bodies, chrom, start, end):
+    """Nearest transcript to [start, end): an overlapping one (distance 0),
+    else the closer of the last one ending before and the first starting after."""
     if chrom not in bodies:
         return ".", -1
-    starts, iv = bodies[chrom]
-    i = bisect.bisect_left(starts, start)
-    best = (None, None)
-    # look at neighbours on either side; gene bodies are long, so scan a window
-    for j in range(max(0, i - 50), min(len(iv), i + 50)):
-        s, e, g = iv[j]
-        d = max(0, s - end, start - e)
-        if best[1] is None or d < best[1]:
-            best = (g, d)
-    return best[0] or ".", best[1] if best[1] is not None else -1
+    tree, starts, by_start, ends, by_end = bodies[chrom]
+    hits = tree.overlap(start, end)
+    if hits:
+        return sorted(h.data for h in hits)[0], 0
+    best = (".", -1)
+    i = bisect.bisect_right(ends, start) - 1  # largest end <= start
+    if i >= 0:
+        e, _, g = by_end[i]
+        best = (g, start - e)
+    j = bisect.bisect_left(starts, end)  # smallest start >= end
+    if j < len(by_start):
+        s, _, g = by_start[j]
+        if best[1] < 0 or s - end < best[1]:
+            best = (g, s - end)
+    return best
 
 
 def annotate(sites, trees, bodies):
