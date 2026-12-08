@@ -157,7 +157,8 @@ def main():
             if len(f) >= 2:
                 te_class[f[0]] = f[1]
 
-    calls = pd.read_csv(a.locate, sep="\t", dtype={"chrom": str})
+    # sample names like "101" must stay strings to match the command line
+    calls = pd.read_csv(a.locate, sep="\t", dtype={"chrom": str, "sample": str})
     calls = calls[calls["passed"].astype(str).str.lower() == "true"]
 
     out, summary = [], []
