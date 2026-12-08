@@ -66,7 +66,9 @@ def main(acc, out):
                     ["md5sum", part], check=True, capture_output=True, text=True
                 ).stdout.split()[0]
                 if got != md5s[i]:
-                    sys.exit(f"{url}: md5 {got} != {md5s[i]}")
+                    # a resumed download (curl -C -) would keep the bad bytes
+                    os.remove(part)
+                    sys.exit(f"{url}: md5 {got} != {md5s[i]}; deleted {part}")
             # gzip members can be concatenated
             with open(part, "rb") as fin:
                 while chunk := fin.read(16 << 20):
