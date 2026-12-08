@@ -18,6 +18,7 @@ LOCATE finds clusters of clipped and spanning reads at candidate insertion sites
 | Alignment, as LOCATE requires (`-Y`: soft-clipped supplementary alignments) | minimap2 2.28 `-a -Y -x <preset>` | `results/align/{sample}.bam` |
 | Alignment QC | samtools stats / coverage | `results/qc/alignment_summary.tsv` |
 | TE insertion calling, assembly, annotation and genotyping | LOCATE 1.0.0 | `results/locate/{sample}/result.tsv`, `.vcf` |
+| Second caller (optional), matched with LOCATE per sample | sTELLeR (commit `248b95a`) | `results/steller/{sample}/{sample}.vcf`, `results/insertions/caller_consensus.tsv`, `caller_concordance.tsv` |
 | Merge calls across samples; find sample-specific insertions | `merge_calls.py` (pysam) | `results/insertions/` |
 | Summaries: insertions per TE class and family, allele frequency, genotype, truncation, TSD and insertion length | `summarise_insertions.py` | `results/insertions/summary_*.tsv`, `results/plots/insertions.pdf` |
 | Genomic context (promoter, exon, intron, intergenic) and nearest gene | `annotate_sites.py` | `results/insertions/sites_annotated.tsv`, `results/plots/genomic_context.pdf` |
@@ -115,7 +116,26 @@ The reads are aligned to the same genome FASTA that LOCATE uses.
 4. Flank profiles: methylation in `bin`-bp bins up to `flank` bp around each insertion site, oriented by the TE strand. Each sample contributes to "with" (PASS call at the site) or "without" (no call), so the same loci can be compared with and without the insertion.
 5. With `diff: run: true`, a per-copy test finds reference TE copies that are differentially methylated between `condition_a` and `condition_b`. It uses Fisher's exact test on methylated/unmethylated calls pooled per condition, with Bonferroni correction.
 
-### 6. Run
+### 6. Second caller: sTELLeR (optional)
+
+`steller: run: true` also calls insertions with [sTELLeR](https://github.com/kristinebilgrav/sTELLeR) ([Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686)), on the same BAM and TE library. sTELLeR is fast and needs no trained models, so it is an independent check, especially for genomes without LOCATE models (mouse). It works differently from LOCATE:
+- it clusters split reads and inserted sequence in the alignment with DBSCAN;
+- it aligns the inserted sequence to the TE library with minimap2;
+- it does no assembly and uses no model;
+- it reports a TE family, position and genotype.
+
+It needs **more than** `steller: sr` reads that match a TE (default 3, so at least 4). It therefore confirms germline and high-frequency insertions, not LOCATE's single-read (somatic) calls.
+
+The calls of each sample are matched one to one with that sample's LOCATE PASS calls, closest first. A pair must be within `compare: max_dist` bp and, with `compare: match`, of the same TE class or family.
+
+| File | Content |
+|---|---|
+| `caller_consensus.tsv` | every call with `callers` = `both`, `locate` or `steller`, plus each caller's family, genotype, LOCATE frequency and support. Calls found by `both` are the high-confidence set |
+| `caller_concordance.tsv` | per sample and TE class: calls per caller, each counted under its own TE class; matched pairs of that class (`both`); matched pairs where the callers disagree on the class (`class_mismatch`, possible only with `compare: match: none` or `family`); unmatched calls; and the fraction of each caller's calls that were matched. `locate_multiread*` counts only LOCATE calls with more than `sr` supporting reads, the ones sTELLeR could detect. Samples without calls still get an `all` row |
+
+sTELLeR is not packaged; the workflow clones it at a fixed commit. Its `--style` (`ont`, `hifi`, `pb`) comes from the platform's minimap2 preset, or from `steller: style`.
+
+### 7. Run
 
 ```bash
 snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs \
@@ -126,7 +146,7 @@ snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs \
 
 ## Testing
 
-`.test/` holds a configuration for the dm6 test BAM shipped with LOCATE: simulated ONT reads at about 0.1× coverage, made into two samples (one given as BAM, one as a 50 % FASTQ subset):
+`.test/` holds a configuration for the dm6 test BAM shipped with LOCATE: simulated ONT reads at about 0.1× coverage, made into two samples (one given as BAM, one as a FASTQ of two thirds of the reads):
 
 ```bash
 mkdir -p /path/to/test/config && cd /path/to/test
@@ -141,6 +161,7 @@ This downloads the Dm6 bundle (≈ 400 MB) and the UCSC dm6 RefSeq GTF.
 ## Software
 
 - LOCATE ([Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618)), with wtdbg2 and AutoGluon;
+- sTELLeR ([Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686)), optional;
 - minimap2 ([Li 2018](https://doi.org/10.1093/bioinformatics/bty191));
 - SAMtools / HTSlib ([Danecek et al. 2021](https://doi.org/10.1093/gigascience/giab008));
 - seqtk;

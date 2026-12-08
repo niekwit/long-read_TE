@@ -46,6 +46,19 @@ properties:
       known_insertions: { type: string, default: "" }
       known_window: { type: integer, minimum: 0, default: 100 }
     required: [max_dist, match, min_depth, min_mapq]
+  steller:
+    type: object
+    properties:
+      run: { type: boolean, default: false }
+      sr: { type: integer, minimum: 1, default: 3 }
+      max_reads: { type: integer, minimum: 1, default: 100 }
+      mapq: { type: integer, minimum: 0, default: 20 }
+      mem_mb: { type: integer, minimum: 1, default: 8000 }
+      style:
+        type: object
+        additionalProperties: { type: string, enum: [ont, hifi, pb] }
+        default: {}
+    default: {}
   annotation:
     type: object
     properties:
