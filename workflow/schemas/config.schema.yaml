@@ -51,7 +51,7 @@ properties:
     properties:
       run: { type: boolean }
       gtf: { type: string }
-      promoter: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+      promoter: { type: array, items: { type: integer }, minItems: 2, maxItems: 2, default: [1000, 500] }
       igv_flank: { type: integer, minimum: 0 }
     required: [run]
   methylation:
