@@ -85,10 +85,14 @@ def read_steller(sample, path, te_class):
             info = dict(
                 kv.split("=", 1) if "=" in kv else (kv, "") for kv in f[7].split(";")
             )
-            fmt = dict(zip(f[8].split(":"), f[9].split(":")))
+            # TE names may contain ':' (FORMAT is TE:TS:HT:GT, TE first), so
+            # split the sample field from the right
+            keys = f[8].split(":")
+            fmt = dict(zip(keys, f[9].rsplit(":", len(keys) - 1)))
+            # MEINFO=<TE>,<start>,<end>: take the name as all but the last two
             meinfo = info.get("MEINFO", "").split(",")
-            te = fmt.get("TE") or meinfo[0]
-            end = int(meinfo[2]) if len(meinfo) > 2 and meinfo[2].isdigit() else None
+            te = ",".join(meinfo[:-2]) if len(meinfo) >= 3 else fmt.get("TE", "")
+            end = int(meinfo[-1]) if len(meinfo) >= 3 and meinfo[-1].isdigit() else None
             rows.append(
                 {
                     "sample": sample,
