@@ -204,7 +204,8 @@ def main():
         chrom = g["chrom"].iloc[0]
         start, end = int(g["start"].min()), int(g["end"].max())
         by_sample = {
-            s: gg.sort_values("total_support").iloc[-1] for s, gg in g.groupby("sample")
+            s: gg.sort_values("total_support", kind="stable").iloc[-1]
+            for s, gg in g.groupby("sample")
         }
         row = {
             "_idx": sid,
@@ -234,6 +235,20 @@ def main():
             row[f"gt_{s}"] = c["genotype"] if c is not None else ""
             row[f"support_{s}"] = c["total_support"] if c is not None else 0
             row[f"depth_{s}"] = depth_at(handles[s], chrom, start, end, a.min_mapq)
+        # a site with one PASS sample can become sample-specific: the other
+        # samples' depth must then be measured at the call that is reported,
+        # not over the merged span (kept out of sites.tsv)
+        if len(by_sample) == 1:
+            ((only, c),) = by_sample.items()
+            row["_rep_depth"] = {
+                o: depth_at(
+                    handles[o], chrom, int(c["start"]), int(c["end"]), a.min_mapq
+                )
+                for o in samples
+                if o != only
+            }
+        else:
+            row["_rep_depth"] = None
         sites.append(row)
 
     sites = pd.DataFrame(sites)
@@ -272,32 +287,28 @@ def main():
             for o in samples:
                 if o == s:
                     continue
-                if r[f"status_{o}"] != "-" or r[f"depth_{o}"] < a.min_depth:
+                if r[f"status_{o}"] != "-" or r["_rep_depth"][o] < a.min_depth:
                     ok = False
                     break
         spec_sample.append(s if ok else "")
         if ok:
             specific.append((r["site_id"], s))
     sites["specific_sample"] = spec_sample
-    sites.to_csv(a.out_sites, sep="\t", index=False)
+    rep_depth = dict(zip(sites["site_id"], sites.get("_rep_depth", [])))
+    sites.drop(columns="_rep_depth", errors="ignore").to_csv(
+        a.out_sites, sep="\t", index=False
+    )
 
     # details of the PASS call behind each sample-specific site
     rows = []
     for site_id, s in specific:
         c = passed[(passed["site_id"] == site_id) & (passed["sample"] == s)]
-        c = c.sort_values("total_support").iloc[-1]
+        c = c.sort_values("total_support", kind="stable").iloc[-1]
         row = {"site_id": site_id}
         row.update({k: c[k] for k in CALL_COLS})
         others = [o for o in samples if o != s]
         row["min_depth_other_samples"] = (
-            int(
-                min(
-                    sites.loc[sites["site_id"] == site_id, f"depth_{o}"].iloc[0]
-                    for o in others
-                )
-            )
-            if others
-            else np.nan
+            int(min(rep_depth[site_id][o] for o in others)) if others else np.nan
         )
         rows.append(row)
     out = pd.DataFrame(
