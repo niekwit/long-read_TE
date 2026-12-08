@@ -85,7 +85,7 @@ rule prepare_te_library:
 if "gap.bed" not in STAGED:
 
     rule make_gap_bed:
-        """Gaps = runs of N in the genome (LOCATE needs a 4-column BED)."""
+        """Gaps = runs of N in the genome, including leading ones (LOCATE needs a 4-column BED)."""
         input:
             GENOME_FA,
         output:
@@ -95,7 +95,7 @@ if "gap.bed" not in STAGED:
         conda:
             "../envs/python.yaml"
         shell:
-            "(seqtk cutN -g -n 1 {input} | awk -v OFS='\\t' '{{print $1, $2, $3, \"N\"}}' "
+            "(seqtk gap -l 1 {input} | awk -v OFS='\\t' '{{print $1, $2, $3, \"N\"}}' "
             "> {output}) 2> {log}"
 
 
