@@ -56,9 +56,13 @@ def read_elements(path):
 
 def genome_wide(bed):
     valid = mod = 0
-    for chunk in pd.read_csv(
-        bed, sep="\t", header=None, usecols=[9, 11], chunksize=2_000_000
-    ):
+    try:
+        chunks = pd.read_csv(
+            bed, sep="\t", header=None, usecols=[9, 11], chunksize=2_000_000
+        )
+    except pd.errors.EmptyDataError:  # no CpG calls in this sample
+        return 0, 0
+    for chunk in chunks:
         valid += int(chunk[9].sum())
         mod += int(chunk[11].sum())
     return valid, mod
