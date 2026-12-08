@@ -80,6 +80,12 @@ def main():
         print(
             f"{contig}: {n_germ} germline, {n_soma} somatic insertions", file=sys.stderr
         )
+        if n_germ == 0 or n_soma == 0:
+            # the simulator writes no population definition without insertions
+            sys.exit(
+                f"{contig} is too short to receive germline and somatic insertions "
+                f"at these counts ({n_germ}, {n_soma}); remove it from contigs"
+            )
 
         # the simulator's error model only knows upper-case bases, and UCSC
         # genomes are soft-masked

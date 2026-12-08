@@ -64,6 +64,23 @@ if _longest not in CONTIGS:
 for p in DS["protocols"]:
     if p not in MEAN_READ_LENGTH:
         raise ValueError(f"datasets: protocols: {p} is not one of ont, ccs, clr")
+# insertions are spread over contigs by length (as in define_dataset.py); the
+# simulator cannot handle a contig that gets none
+_genome_len = sum(_lengths.values())
+_too_short = [
+    c
+    for c in CONTIGS
+    if int(SIM["germline_count"] * _lengths[c] / _genome_len + 0.5) == 0
+    or int(
+        SIM["avg_somatic_count"] * SIM["population"] * _lengths[c] / _genome_len + 0.5
+    )
+    == 0
+]
+if _too_short:
+    raise ValueError(
+        f"contigs {_too_short} are too short to receive germline and somatic "
+        "insertions at the configured counts; remove them from contigs"
+    )
 if DS["holdout_replicates"] >= DS["replicates"]:
     raise ValueError("datasets: holdout_replicates must be < replicates")
 
