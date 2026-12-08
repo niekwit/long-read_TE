@@ -81,6 +81,11 @@ if _too_short:
         f"contigs {_too_short} are too short to receive germline and somatic "
         "insertions at the configured counts; remove them from contigs"
     )
+if not 0 < SIM["tgs_min_length"] <= SIM["tgs_max_length"]:
+    raise ValueError(
+        "simulation: need 0 < tgs_min_length <= tgs_max_length (the simulator "
+        "would draw read lengths forever)"
+    )
 if DS["holdout_replicates"] >= DS["replicates"]:
     raise ValueError("datasets: holdout_replicates must be < replicates")
 

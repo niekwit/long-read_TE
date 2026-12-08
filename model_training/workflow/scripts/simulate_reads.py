@@ -33,6 +33,11 @@ def main():
     p.add_argument("--max-length", type=int, default=300000)
     p.add_argument("--out", required=True)
     a = p.parse_args()
+    # the simulator redraws read lengths until they fit, forever if they can't
+    if not 0 < a.min_length <= a.max_length:
+        p.error(
+            f"need 0 < --min-length <= --max-length ({a.min_length}, {a.max_length})"
+        )
 
     cdir = a.contig_dir
     sim = os.path.abspath(a.simulator)
