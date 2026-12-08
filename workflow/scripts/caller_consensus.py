@@ -141,7 +141,7 @@ def pair(loc, ste, max_dist, match):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--locate", required=True, help="all_calls.tsv")
-    ap.add_argument("--steller", nargs="+", required=True, help="sample:vcf")
+    ap.add_argument("--steller", nargs="+", required=True, help="sample:condition:vcf")
     ap.add_argument("--te-class", required=True)
     ap.add_argument("--max-dist", type=int, default=100)
     ap.add_argument("--match", choices=["class", "family", "none"], default="class")
@@ -163,12 +163,11 @@ def main():
 
     out, summary = [], []
     for token in a.steller:
-        sample, path = token.split(":", 1)
+        sample, condition, path = token.split(":", 2)
         loc = calls[calls["sample"] == sample][LOCATE_KEEP].copy()
         loc = loc.rename(columns={"primary_family": "family"}).reset_index(drop=True)
         loc["te_class"] = loc["te_class"].fillna("unknown").astype(str)
         ste = read_steller(sample, path, te_class)
-        condition = loc["condition"].iloc[0] if len(loc) else ""
         pairs = pair(loc, ste, a.max_dist, a.match)
         paired_l = {i for i, _, _ in pairs}
         paired_s = {j for _, j, _ in pairs}

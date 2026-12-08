@@ -67,7 +67,10 @@ rule caller_consensus:
         "../envs/python.yaml"
     params:
         script=f"{SCRIPTS}/caller_consensus.py",
-        steller=" ".join(f"{s}:results/steller/{s}/{s}.vcf" for s in SAMPLES),
+        steller=" ".join(
+            f"{s}:{CSV.loc[s, 'condition']}:results/steller/{s}/{s}.vcf"
+            for s in SAMPLES
+        ),
         cfg=config["compare"],
         sr=STELLER["sr"],
     shell:
