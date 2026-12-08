@@ -148,6 +148,7 @@ STELLER = {
 }
 STELLER_RUN = bool(STELLER.get("run", False))
 STELLER_REPO = "https://github.com/kristinebilgrav/sTELLeR.git"
+# 248b95a skips the end of each contig and contigs <= 1 Mb: see KNOWN_ISSUES.md
 STELLER_COMMIT = "248b95a"
 # sTELLeR's --style is used as minimap2 -x map-<style> for the inserted sequence
 _STYLE_BY_PRESET = {
