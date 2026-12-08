@@ -39,9 +39,9 @@ rule locate:
         # which glibc >= 2.41 refuses unless this tunable is set (older glibc
         # ignores it).
         "export GLIBC_TUNABLES=glibc.rtld.execstack=2; "
-        "locate -b $(realpath {input.bam}) -R $(realpath {input.ref}) "
-        "-T $(realpath {input.te}) -C $(realpath {input.te_class}) "
-        "-H $(realpath {input.high}) -L $(realpath {input.low}) "
+        "locate -b \"$(realpath {input.bam:q})\" -R \"$(realpath {input.ref:q})\" "
+        "-T \"$(realpath {input.te:q})\" -C \"$(realpath {input.te_class:q})\" "
+        "-H \"$(realpath {input.high:q})\" -L \"$(realpath {input.low:q})\" "
         "{params.optional} -G {params.genotyper} -F both -t {threads} {params.extra} "
         "-o {params.outdir} > {log} 2>&1; "
         "{params.cleanup}"

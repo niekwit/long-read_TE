@@ -1,5 +1,6 @@
 import glob
 import os
+import shlex
 import re
 
 import pandas as pd
@@ -237,11 +238,11 @@ def locate_optional(wildcards, input):
     """LOCATE's optional annotation BEDs, as absolute paths."""
     opts = []
     if input.get("rmsk"):
-        opts.append(f"-r {os.path.abspath(input.rmsk)}")
+        opts.append(f"-r {shlex.quote(os.path.abspath(input.rmsk))}")
     if input.get("gap"):
-        opts.append(f"-g {os.path.abspath(input.gap)}")
+        opts.append(f"-g {shlex.quote(os.path.abspath(input.gap))}")
     if input.get("blacklist"):
-        opts.append(f"-B {os.path.abspath(input.blacklist)}")
+        opts.append(f"-B {shlex.quote(os.path.abspath(input.blacklist))}")
     return " ".join(opts)
 
 
