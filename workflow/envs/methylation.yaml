@@ -1,0 +1,9 @@
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - ont-modkit=0.5.0 # 0.6.4 panics in pileup (base_mods_adapter.rs)
+  - bedtools=2.31.1
+  - htslib=1.21
+  - samtools=1.21

@@ -1,0 +1,105 @@
+# Sample sheet: one row per sample (see README)
+samples: config/samples.csv
+
+# -----------------------------------------------------------------------------
+# Reference genome and LOCATE resources
+# -----------------------------------------------------------------------------
+genome:
+  # Label used in log messages and plot titles
+  name: dm6
+  # Published LOCATE bundle to download and use: GRCh38, Dm6 or IRGSPv1.
+  # Set to "" for any other genome and fill in the files below.
+  bundle: Dm6
+  # Every entry below overrides the bundle's file when set. Each is a local path
+  # or an http(s)/ftp URL; gzipped files are decompressed.
+  fasta: "" # genome FASTA (reads are aligned to this, so it must be the same one LOCATE uses)
+  te_fasta: "" # TE consensus sequences
+  te_class: "" # "" = take the class from TE FASTA headers in RepeatMasker style (name#LINE/L1)
+  rmsk: "" # RepeatMasker BED (4th column = TE name in te_fasta); "build" = run RepeatMasker with te_fasta; "" without a bundle = not used
+  gap: "" # gap BED; "" without a bundle = built from runs of N in the genome
+  blacklist: "" # blacklist BED; "" without a bundle = not used
+  # LOCATE's AutoGluon filter models. Pretrained models exist only for the three
+  # bundles; for any other genome borrow them from one (models_bundle: GRCh38) or
+  # give the two model directories.
+  models_bundle: ""
+  high_freq_model: ""
+  low_freq_model: ""
+
+# -----------------------------------------------------------------------------
+# Alignment (minimap2 -a -Y, as LOCATE requires)
+# -----------------------------------------------------------------------------
+align:
+  threads: 4
+  # minimap2 preset for each value allowed in the samples.csv "platform" column
+  presets:
+    ont: map-ont # R9.4.1 / older ONT reads
+    ont_hq: lr:hq # Dorado sup/hac R10.4.1 reads
+    hifi: map-hifi # PacBio HiFi
+    clr: map-pb # PacBio CLR
+  extra: ""
+  sort_mem: 2G # samtools sort memory per thread
+
+# -----------------------------------------------------------------------------
+# LOCATE
+# -----------------------------------------------------------------------------
+locate:
+  threads: 4
+  mem_mb: 8000
+  genotyper: bayesian # bayesian or threshold
+  extra: "" # other LOCATE options, e.g. "-d 50 -O 200 -l 100"
+  keep_tmp: false # keep LOCATE's tmp_build/tmp_assm/tmp_anno directories
+
+# -----------------------------------------------------------------------------
+# Cross-sample comparison
+# -----------------------------------------------------------------------------
+compare:
+  max_dist: 100 # bp; calls from different samples closer than this are one site...
+  match: class # ...if they also share the TE "class", "family" or "none"
+  # A sample-specific insertion (candidate de novo / somatic) PASSes in exactly
+  # one sample, has no call at all (passed or not) in any other sample, and
+  # every other sample has enough reads over the site to rule it out:
+  min_depth: 0 # test data are ~0.1x
+  min_mapq: 20 # mapping quality of reads counted for min_depth
+  # Conditions that only serve as controls, e.g. [parental]: insertions unique
+  # to one of their samples are not reported as sample-specific.
+  reference_conditions: []
+  known_insertions: "" # BED of known polymorphic insertions to exclude (path or URL)
+  known_window: 100 # bp around known insertions
+
+# -----------------------------------------------------------------------------
+# Gene annotation of insertion sites and IGV slices
+# -----------------------------------------------------------------------------
+annotation:
+  run: true
+  # GTF with the same chromosome names as the genome FASTA (path or URL)
+  gtf: https://hgdownload.soe.ucsc.edu/goldenPath/dm6/bigZips/genes/dm6.ncbiRefSeq.gtf.gz
+  promoter: [1000, 500] # bp upstream, downstream of each TSS
+  igv_flank: 5000 # bp around each sample-specific insertion
+
+# -----------------------------------------------------------------------------
+# CpG methylation (needs BAM input with MM/ML tags, e.g. Dorado 5mCG_5hmCG
+# models or PacBio HiFi 5mC calls)
+# -----------------------------------------------------------------------------
+methylation:
+  run: false
+  threads: 4
+  combine_5hmc: true # count 5hmC as methylated (modkit --combine-mods)
+  pileup_extra: ""
+  min_cov: 5 # reads per CpG for flank profiles
+  flank: 5000 # bp each side of insertion sites for flank profiles
+  bin: 500 # bp bins of the flank profiles
+  top_families: 30 # TE families shown in the heatmap (most CpGs first)
+  # Differentially methylated reference TE elements (Fisher's exact test on
+  # pooled methylated/unmethylated calls, Bonferroni)
+  diff:
+    run: false
+    condition_a: ""
+    condition_b: ""
+    min_cov: 20 # calls per element in each condition
+    alpha: 0.05
+
+# -----------------------------------------------------------------------------
+# Plots
+# -----------------------------------------------------------------------------
+plots:
+  top_families: 20

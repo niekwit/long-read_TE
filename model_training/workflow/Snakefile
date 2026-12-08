@@ -1,0 +1,105 @@
+"""
+Train LOCATE filter models for a genome without published models (e.g. mouse).
+
+Follows the training procedure of the LOCATE paper (Hu et al. 2026, Cell Rep
+Methods; scripts in Zenodo 10.5281/zenodo.15723831):
+
+  1. Simulate datasets: population genomes with germline and somatic TE
+     insertions on selected chromosomes (the authors' simulator, patched to
+     take the somatic TE families by name), and long reads from them
+     (ont / ccs / clr error and length models, several depths).
+  2. Align the reads with minimap2 -a -Y.
+  3. Run LOCATE (patched build) up to clustering and write the features of
+     every candidate cluster: the exact input of LOCATE's models.
+  4. Label clusters: true positive if within `label: window` bp of a simulated
+     insertion. Clusters with several supporting reads (cltType 0) train the
+     high-frequency model, single-read clusters (cltType 1/2) the
+     low-frequency model, as LOCATE applies them.
+  5. Train both AutoGluon models (autogluon 1.0.0, LOCATE's version) on the
+     training replicates and evaluate them, and optionally other models (e.g.
+     the GRCh38 ones), on held-out replicates.
+"""
+
+import os
+import re
+
+from snakemake.utils import min_version
+
+min_version("8.25.5")
+
+
+configfile: "config/config.yaml"
+
+
+SCRIPTS = os.path.join(workflow.basedir, "scripts")
+PATCHES = os.path.join(workflow.basedir, "patches")
+ZENODO_SCRIPTS = (
+    "https://zenodo.org/api/records/15723831/files/"
+    "LOCATE-paper-custom-scripts.tar.gz/content"
+)
+LOCATE_REPO = "https://github.com/red-t/LOCATE.git"
+LOCATE_COMMIT = "d666a3b"
+MEAN_READ_LENGTH = {"ccs": 13490, "clr": 7896, "ont": 7170}
+
+REF = config["reference"]
+SIM = config["simulation"]
+DS = config["datasets"]
+NAME = config["name"]
+CONTIGS = config["contigs"]
+
+# --- checks ------------------------------------------------------------------
+_fai = REF["fasta"] + ".fai"
+if not os.path.exists(_fai):
+    raise ValueError(f"{_fai} not found: index the genome (samtools faidx) first")
+_lengths = {l.split("\t")[0]: int(l.split("\t")[1]) for l in open(_fai) if l.strip()}
+_missing = [c for c in CONTIGS if c not in _lengths]
+if _missing:
+    raise ValueError(f"contigs not in {REF['fasta']}: {_missing}")
+_longest = max(_lengths, key=_lengths.get)
+if _longest not in CONTIGS:
+    raise ValueError(
+        f"contigs must include {_longest}, the longest contig: LOCATE computes its "
+        "background depth, divergence and read length (model features) from it"
+    )
+for p in DS["protocols"]:
+    if p not in MEAN_READ_LENGTH:
+        raise ValueError(f"datasets: protocols: {p} is not one of ont, ccs, clr")
+if DS["holdout_replicates"] >= DS["replicates"]:
+    raise ValueError("datasets: holdout_replicates must be < replicates")
+
+# --- datasets ----------------------------------------------------------------
+DATASETS = {}  # id -> (protocol, depth, replicate)
+for p in DS["protocols"]:
+    for d in DS["depths"]:
+        for r in range(1, DS["replicates"] + 1):
+            DATASETS[f"{p}_d{d}_r{r}"] = (p, int(d), r)
+HOLDOUT = [
+    k
+    for k, (_, _, r) in DATASETS.items()
+    if r > DS["replicates"] - DS["holdout_replicates"]
+]
+TRAIN = [k for k in DATASETS if k not in HOLDOUT]
+
+
+wildcard_constraints:
+    ds="|".join(DATASETS),
+    contig="|".join(re.escape(c) for c in CONTIGS),
+
+
+include: "rules/tools.smk"
+include: "rules/simulate.smk"
+include: "rules/features.smk"
+include: "rules/train.smk"
+
+
+localrules:
+    all,
+
+
+rule all:
+    input:
+        f"results/models/{NAME}_HighFreq",
+        f"results/models/{NAME}_LowFreq",
+        "results/evaluation/evaluation.tsv",
+        "results/evaluation/evaluation.pdf",
+        "results/labels/label_summary.tsv",

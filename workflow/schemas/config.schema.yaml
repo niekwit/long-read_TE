@@ -1,0 +1,81 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+description: config.yaml of the LOCATE TE insertion workflow
+type: object
+properties:
+  samples: { type: string }
+  genome:
+    type: object
+    properties:
+      name: { type: string }
+      bundle: { type: string, enum: ["", "GRCh38", "Dm6", "IRGSPv1"] }
+      fasta: { type: string, default: "" }
+      te_fasta: { type: string, default: "" }
+      te_class: { type: string, default: "" }
+      rmsk: { type: string, default: "" }
+      gap: { type: string, default: "" }
+      blacklist: { type: string, default: "" }
+      models_bundle: { type: string, enum: ["", "GRCh38", "Dm6", "IRGSPv1"], default: "" }
+      high_freq_model: { type: string, default: "" }
+      low_freq_model: { type: string, default: "" }
+    required: [name, bundle]
+  align:
+    type: object
+    properties:
+      threads: { type: integer, minimum: 1 }
+      presets: { type: object, additionalProperties: { type: string } }
+      extra: { type: string, default: "" }
+      sort_mem: { type: string, default: "2G" }
+    required: [threads, presets]
+  locate:
+    type: object
+    properties:
+      threads: { type: integer, minimum: 1 }
+      mem_mb: { type: integer, minimum: 1 }
+      genotyper: { type: string, enum: [bayesian, threshold] }
+      extra: { type: string, default: "" }
+      keep_tmp: { type: boolean, default: false }
+    required: [threads, genotyper]
+  compare:
+    type: object
+    properties:
+      max_dist: { type: integer, minimum: 0 }
+      match: { type: string, enum: [class, family, none] }
+      min_depth: { type: integer, minimum: 0 }
+      min_mapq: { type: integer, minimum: 0 }
+      reference_conditions: { type: array, items: { type: string }, default: [] }
+      known_insertions: { type: string, default: "" }
+      known_window: { type: integer, minimum: 0, default: 100 }
+    required: [max_dist, match, min_depth, min_mapq]
+  annotation:
+    type: object
+    properties:
+      run: { type: boolean }
+      gtf: { type: string }
+      promoter: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+      igv_flank: { type: integer, minimum: 0 }
+    required: [run]
+  methylation:
+    type: object
+    properties:
+      run: { type: boolean }
+      threads: { type: integer, minimum: 1, default: 8 }
+      combine_5hmc: { type: boolean, default: true }
+      pileup_extra: { type: string, default: "" }
+      min_cov: { type: integer, minimum: 1, default: 5 }
+      flank: { type: integer, minimum: 1, default: 5000 }
+      bin: { type: integer, minimum: 1, default: 500 }
+      top_families: { type: integer, minimum: 1, default: 30 }
+      diff:
+        type: object
+        properties:
+          run: { type: boolean, default: false }
+          condition_a: { type: string, default: "" }
+          condition_b: { type: string, default: "" }
+          min_cov: { type: integer, minimum: 1, default: 20 }
+          alpha: { type: number, default: 0.05 }
+    required: [run]
+  plots:
+    type: object
+    properties:
+      top_families: { type: integer, minimum: 1, default: 20 }
+required: [samples, genome, align, locate, compare, annotation, methylation]

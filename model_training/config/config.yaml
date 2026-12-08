@@ -1,0 +1,84 @@
+# Train LOCATE's two filter models (high- and low-frequency insertions) for a
+# genome without published models. See model_training/README.md.
+
+# Prefix of the trained models: results/models/<name>_HighFreq, <name>_LowFreq
+name: mm39
+
+# -----------------------------------------------------------------------------
+# Reference files. Use exactly the files the main workflow uses for calling
+# (resources/genome/ of a main-workflow analysis directory), so that training
+# and calling see the same genome, TE library and annotations.
+# -----------------------------------------------------------------------------
+reference:
+  fasta: /path/to/analysis/resources/genome/genome.fa
+  te_fasta: /path/to/analysis/resources/genome/te.fa
+  te_class: /path/to/analysis/resources/genome/te.class
+  rmsk: /path/to/analysis/resources/genome/rmsk.bed
+  gap: /path/to/analysis/resources/genome/gap.bed
+  blacklist: "" # "" = none (use the same as for calling)
+
+# Chromosomes to simulate insertions and reads on. LOCATE takes its background
+# depth/divergence/read length from the longest chromosome of the genome, so
+# that one must be included. Fewer chromosomes = less compute.
+contigs: [chr1, chr7, chr11, chr17]
+
+# -----------------------------------------------------------------------------
+# Simulation (the LOCATE authors' simulator, Zenodo 10.5281/zenodo.15723831)
+# Defaults follow the paper's training sets.
+# -----------------------------------------------------------------------------
+simulation:
+  # Germline allele frequencies: "fly" = uniform 0.1-1; anything else (human,
+  # mouse) = 90 % heterozygous/homozygous (0.5 or 1), 10 % uniform 0.1-1
+  species: mouse
+  # TEs used for somatic insertions (names as in te_fasta). Germline insertions
+  # use all TEs of the library. Default: the mouse families that are still
+  # active (TLDR mouse library names, see README).
+  somatic_tes: [L1Md_TFIII, L1MdA_I, L1MdGf_I, L1MdTf_I, L1MdTf_II, IAP_LTR, Etn_LTR, B1, B2]
+  population: 100 # haploid genomes per dataset
+  sub_population: 5 # haploid genomes simulated together (memory)
+  germline_count: 3000 # germline insertions per genome (scaled to the contigs)
+  avg_somatic_count: 500 # somatic insertions per haploid genome (scaled)
+  min_distance: 9000 # bp between insertions
+  trunc_prob: 0.1 # probability that an insertion is truncated
+  nest_prob: 0.1 # probability of a nested insertion
+  divergence: 0 # % sequence divergence of inserted TEs
+  tgs_min_length: 100
+  tgs_max_length: 300000
+
+# One dataset per protocol x depth x replicate. Protocols set the read length
+# and error model of the simulator: ont (~7.2 kb, 7 % errors), ccs (~13.5 kb,
+# 1 %; closest to Dorado sup R10.4.1 and HiFi), clr (~7.9 kb, 10 %).
+datasets:
+  protocols: [ont, ccs]
+  depths: [10, 20, 30, 50]
+  replicates: 3
+  # replicates kept out of training and used to evaluate the models
+  holdout_replicates: 1
+
+align:
+  threads: 16
+  # minimap2 preset per protocol (LOCATE needs -Y; added by the workflow)
+  presets:
+    ont: map-ont
+    ccs: map-hifi
+    clr: map-pb
+
+locate:
+  threads: 16
+  extra: "" # e.g. "-l 100" (must match the options used for calling)
+
+label:
+  window: 50 # bp; a cluster within this distance of a simulated insertion is a true positive
+
+train:
+  presets: best_quality # AutoGluon presets (the paper used best_quality)
+  time_limit: 0 # seconds per model; 0 = no limit
+  max_negatives_ratio: 0 # subsample negatives to at most N x positives; 0 = keep all
+  threads: 16
+
+evaluate:
+  # Other models to score on the hold-out datasets, for comparison, e.g. the
+  # GRCh38 models from the main workflow's bundle:
+  #   GRCh38: [/path/to/resources/locate_bundles/GRCh38/GRCh38_HighFreq,
+  #            /path/to/resources/locate_bundles/GRCh38/GRCh38_LowFreq]
+  compare: {}
