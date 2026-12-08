@@ -43,6 +43,7 @@ A site counts as **sample-specific** when all of these hold:
 
 ```bash
 mamba create -n snakemake -c conda-forge -c bioconda snakemake=8.25.5
+conda activate snakemake   # needed for every snakemake command below
 git clone https://github.com/niekwit/long-read_TE.git
 ```
 
