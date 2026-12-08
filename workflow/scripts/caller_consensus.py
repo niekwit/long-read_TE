@@ -74,6 +74,15 @@ SUMMARY_COLS = [
     "frac_locate_multiread_confirmed",
 ]
 
+# LOCATE reads the classes from the class file in upper case but writes
+# RETROPOSON as "Retroposon" (FileIO.pyx); label sTELLeR calls the same way so
+# that classes compare equal
+LOCATE_CLASS_LABEL = {"RETROPOSON": "Retroposon"}
+
+
+def locate_label(cls):
+    return LOCATE_CLASS_LABEL.get(str(cls).upper(), cls)
+
 
 def read_steller(sample, path, te_class):
     rows = []
@@ -100,7 +109,7 @@ def read_steller(sample, path, te_class):
                     "pos": int(f[1]),
                     "end": end if end is not None else int(f[1]),
                     "family": te,
-                    "te_class": te_class.get(te, "unknown"),
+                    "te_class": locate_label(te_class.get(te, "unknown")),
                     "haplotag": fmt.get("HT", ""),
                     "genotype": fmt.get("GT", ""),
                 }
