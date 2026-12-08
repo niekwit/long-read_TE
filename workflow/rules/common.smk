@@ -208,6 +208,11 @@ METH_RUN = bool(METH_SAMPLES)
 
 DIFF_RUN = METH_RUN and METH["diff"]["run"]
 if DIFF_RUN:
+    if METH["diff"]["condition_a"] == METH["diff"]["condition_b"]:
+        raise ValueError(
+            "methylation: diff: condition_a and condition_b must differ "
+            f"(both '{METH['diff']['condition_a']}')"
+        )
     for key in ("condition_a", "condition_b"):
         cond = METH["diff"][key]
         if not any(CSV.loc[s, "condition"] == cond for s in METH_SAMPLES):
