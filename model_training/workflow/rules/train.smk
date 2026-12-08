@@ -29,6 +29,12 @@ rule evaluate_models:
         labels=expand("results/labels/{ds}.tsv.gz", ds=HOLDOUT),
         high=f"results/models/{NAME}_HighFreq",
         low=f"results/models/{NAME}_LowFreq",
+        # comparison models are inputs, so replacing one re-runs the evaluation
+        compare=[
+            os.path.join(d, "predictor.pkl")
+            for dirs in config["evaluate"]["compare"].values()
+            for d in dirs
+        ],
     output:
         tsv="results/evaluation/evaluation.tsv",
         pdf="results/evaluation/evaluation.pdf",
