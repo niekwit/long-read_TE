@@ -14,7 +14,10 @@ genome:
   # or an http(s)/ftp URL; gzipped files are decompressed.
   fasta: "" # genome FASTA (reads are aligned to this, so it must be the same one LOCATE uses)
   te_fasta: "" # TE consensus sequences
-  te_class: "" # "" = take the class from TE FASTA headers in RepeatMasker style (name#LINE/L1)
+  # "" = the bundle's class file if a bundle is set (a custom te_fasta then needs
+  # its own class file), else the class from RepeatMasker-style TE FASTA headers
+  # (name#LINE/L1)
+  te_class: ""
   rmsk: "" # RepeatMasker BED (4th column = TE name in te_fasta); "build" = run RepeatMasker with te_fasta; "" without a bundle = not used
   gap: "" # gap BED; "" without a bundle = built from runs of N in the genome
   blacklist: "" # blacklist BED; "" without a bundle = not used
