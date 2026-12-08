@@ -53,9 +53,13 @@ if METH_RUN:
         conda:
             "../envs/methylation.yaml"
         shell:
-            # columns: chrom start end name score strand n_cpg n_valid n_mod
-            "(bedtools map -a {input.rmsk} -b {input.bed} -c 10,10,12 "
-            "-o count,sum,sum | gzip > {output}) 2> {log}"
+            # columns: chrom start end name score strand n_cpg n_valid n_mod.
+            # bedtools map fails on an empty pileup (e.g. only 5hmC calls with
+            # combine_5hmc: false), so then write what it gives for no overlap.
+            "(if [ -n \"$(zcat {input.bed} | head -c 1)\" ]; then "
+            "bedtools map -a {input.rmsk} -b {input.bed} -c 10,10,12 -o count,sum,sum; "
+            "else awk -v OFS='\\t' '{{print $0, 0, \".\", \".\"}}' {input.rmsk}; fi "
+            "| gzip > {output}) 2> {log}"
 
     rule methylation_summary:
         input:
