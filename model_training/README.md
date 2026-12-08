@@ -90,10 +90,12 @@ You don't need to align any samples for this step:
 ```bash
 snakemake --sdm conda --cores 16 \
   resources/genome/genome.fa.fai resources/genome/te.fa resources/genome/te.class \
-  resources/genome/rmsk.bed resources/genome/gap.bed
+  resources/genome/rmsk.bed resources/genome/gap.bed \
+  resources/locate_bundles/GRCh38/GRCh38_HighFreq \
+  resources/locate_bundles/GRCh38/GRCh38_LowFreq
 ```
 
-`rmsk: build` runs RepeatMasker on the whole genome. This is the slow step, so run it on a cluster.
+`rmsk: build` runs RepeatMasker on the whole genome. This is the slow step, so run it on a cluster. The last two targets download the GRCh38 bundle (about 1.5 GB) for its models, which `evaluate: compare` uses below. Leave them out if you don't want that comparison.
 
 ## Run the training
 
@@ -121,7 +123,7 @@ snakemake --sdm conda --cores 16 \
                   /path/to/analysis/resources/locate_bundles/GRCh38/GRCh38_LowFreq]
      ```
 
-     These directories appear in the main workflow's `resources/` once `models_bundle: GRCh38` has been used.
+     These directories are downloaded by the resource step above.
 
 3. Dry-run, then run, preferably on a cluster:
 
