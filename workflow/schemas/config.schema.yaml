@@ -73,6 +73,7 @@ properties:
           condition_b: { type: string, default: "" }
           min_cov: { type: integer, minimum: 1, default: 20 }
           alpha: { type: number, default: 0.05 }
+        default: {}
     required: [run]
   plots:
     type: object
