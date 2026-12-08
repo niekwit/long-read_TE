@@ -10,11 +10,14 @@ caller_consensus.tsv
     one row per call or matched pair: callers = both / locate / steller,
     with the details of each caller.
 caller_concordance.tsv
-    per sample and TE class: calls of each caller and how many agree. sTELLeR
-    needs more than --steller-sr TE-matching reads, so LOCATE's single- or
-    few-read (low-frequency) calls cannot be confirmed by it; the
-    locate_multiread columns count only LOCATE calls with more support than
-    that.
+    per sample and TE class: calls of each caller (each counted under its own
+    TE class), matched pairs of that class (both) and matched pairs where the
+    callers disagree on the class (class_mismatch; only with --match none or
+    family), unmatched calls, and the fraction of each caller's calls that
+    were matched. sTELLeR needs more than --steller-sr TE-matching reads, so
+    LOCATE's single- or few-read (low-frequency) calls cannot be confirmed by
+    it; the locate_multiread columns count only LOCATE calls with more support
+    than that.
 """
 
 import argparse
@@ -61,6 +64,7 @@ SUMMARY_COLS = [
     "locate",
     "steller",
     "both",
+    "class_mismatch",
     "locate_only",
     "steller_only",
     "frac_locate_confirmed",
@@ -213,12 +217,29 @@ def main():
         loc["_multi"] = (
             pd.to_numeric(loc["total_support"], errors="coerce") > a.steller_sr
         )
-        for cls in sorted(set(df["te_class"])) + ["all"]:
-            sel = df if cls == "all" else df[df["te_class"] == cls]
-            lsel = loc if cls == "all" else loc[loc["te_class"] == cls]
-            n_both = int((sel["callers"] == "both").sum())
-            n_loc = int(sel["callers"].isin(["both", "locate"]).sum())
-            n_ste = int(sel["callers"].isin(["both", "steller"]).sum())
+        # each caller's calls are counted under its own TE class; with
+        # --match none a pair can have different classes (class_mismatch)
+        lrows = df[df["callers"].isin(["both", "locate"])]
+        srows = df[df["callers"].isin(["both", "steller"])]
+        pairs_df = df[df["callers"] == "both"]
+        same = pairs_df["te_class"] == pairs_df["steller_class"]
+        classes = sorted(set(lrows["te_class"]) | set(srows["steller_class"]))
+        for cls in classes + ["all"]:
+            if cls == "all":
+                L, S, lsel = lrows, srows, loc
+                n_both = int(same.sum())
+                n_mismatch = int((~same).sum())
+            else:
+                L = lrows[lrows["te_class"] == cls]
+                S = srows[srows["steller_class"] == cls]
+                lsel = loc[loc["te_class"] == cls]
+                in_l = pairs_df["te_class"] == cls
+                in_s = pairs_df["steller_class"] == cls
+                n_both = int((in_l & in_s).sum())
+                n_mismatch = int((in_l ^ in_s).sum())
+            n_loc, n_ste = len(L), len(S)
+            l_matched = int((L["callers"] == "both").sum())
+            s_matched = int((S["callers"] == "both").sum())
             multi = lsel[lsel["_multi"]]
             summary.append(
                 {
@@ -228,13 +249,14 @@ def main():
                     "locate": n_loc,
                     "steller": n_ste,
                     "both": n_both,
-                    "locate_only": n_loc - n_both,
-                    "steller_only": n_ste - n_both,
+                    "class_mismatch": n_mismatch,
+                    "locate_only": n_loc - l_matched,
+                    "steller_only": n_ste - s_matched,
                     "frac_locate_confirmed": (
-                        round(n_both / n_loc, 4) if n_loc else np.nan
+                        round(l_matched / n_loc, 4) if n_loc else np.nan
                     ),
                     "frac_steller_confirmed": (
-                        round(n_both / n_ste, 4) if n_ste else np.nan
+                        round(s_matched / n_ste, 4) if n_ste else np.nan
                     ),
                     "locate_multiread": len(multi),
                     "locate_multiread_both": int(multi["_both"].sum()),

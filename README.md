@@ -131,7 +131,7 @@ The calls of each sample are matched one to one with that sample's LOCATE PASS c
 | File | Content |
 |---|---|
 | `caller_consensus.tsv` | every call with `callers` = `both`, `locate` or `steller`, plus each caller's family, genotype, LOCATE frequency and support. Calls found by `both` are the high-confidence set |
-| `caller_concordance.tsv` | per sample and TE class: calls per caller, calls found by both, and the fraction confirmed. `locate_multiread*` counts only LOCATE calls with more than `sr` supporting reads, the ones sTELLeR could detect |
+| `caller_concordance.tsv` | per sample and TE class: calls per caller, each counted under its own TE class; matched pairs of that class (`both`); matched pairs where the callers disagree on the class (`class_mismatch`, possible only with `compare: match: none` or `family`); unmatched calls; and the fraction of each caller's calls that were matched. `locate_multiread*` counts only LOCATE calls with more than `sr` supporting reads, the ones sTELLeR could detect. Samples without calls still get an `all` row |
 
 sTELLeR is not packaged; the workflow clones it at a fixed commit. Its `--style` (`ont`, `hifi`, `pb`) comes from the platform's minimap2 preset, or from `steller: style`.
 
