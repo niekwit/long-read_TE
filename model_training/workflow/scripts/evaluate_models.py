@@ -32,7 +32,7 @@ def metrics(y, p, num_seg):
     fn = int((~call & (y == 1)).sum())
     prec = tp / (tp + fp) if tp + fp else np.nan
     rec = tp / (tp + fn) if tp + fn else np.nan
-    f1 = 2 * prec * rec / (prec + rec) if prec + rec > 0 else np.nan
+    f1 = 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else np.nan
     ap = average_precision_score(y, p) if 0 < y.sum() < len(y) else np.nan
     return {
         "n": len(y),
