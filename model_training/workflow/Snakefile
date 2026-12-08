@@ -70,16 +70,16 @@ _genome_len = sum(_lengths.values())
 _too_short = [
     c
     for c in CONTIGS
-    if int(SIM["germline_count"] * _lengths[c] / _genome_len + 0.5) == 0
-    or int(
+    if int(SIM["germline_count"] * _lengths[c] / _genome_len + 0.5)
+    + int(
         SIM["avg_somatic_count"] * SIM["population"] * _lengths[c] / _genome_len + 0.5
     )
     == 0
 ]
 if _too_short:
     raise ValueError(
-        f"contigs {_too_short} are too short to receive germline and somatic "
-        "insertions at the configured counts; remove them from contigs"
+        f"contigs {_too_short} are too short to receive any insertion at the "
+        "configured counts; remove them from contigs"
     )
 if not 0 < SIM["tgs_min_length"] <= SIM["tgs_max_length"]:
     raise ValueError(
