@@ -1,1 +1,150 @@
-# long-read_TE
+# Snakemake workflow: `long-read_TE`
+
+[![Snakemake](https://img.shields.io/badge/snakemake-≥8.25.5-brightgreen.svg)](https://snakemake.github.io)
+[![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
+
+This workflow finds transposable element (TE) insertions in long-read whole-genome sequencing data (ONT or PacBio) with [LOCATE](https://github.com/red-t/LOCATE), and compares them across samples.
+
+> Hu Z, Xu B, Zhang X, Zhang X-O, Weng Z, Yu T. LOCATE enables identification and assembly of transposon insertions using long reads. *Cell Rep Methods* (2026) 101618. [doi:10.1016/j.crmeth.2026.101618](https://doi.org/10.1016/j.crmeth.2026.101618)
+
+LOCATE finds clusters of clipped and spanning reads at candidate insertion sites. It assembles each insertion locally (wtdbg2) and annotates the assembled sequence against a TE library: family, strand, truncation, TSD and poly(A). Two machine-learning models then filter the candidates: one for high-frequency (germline) insertions and one for low-frequency (somatic or mosaic) insertions. Each insertion is also genotyped.
+
+## Analysis steps
+
+| Step | Tool | Output |
+|---|---|---|
+| Reference files: a published LOCATE bundle (GRCh38, Dm6, IRGSPv1), or your own genome | curl, `prepare_te_library.py`, seqtk, optional RepeatMasker 4.2.4 | `resources/genome/` |
+| Reads: BAM, FASTQ, directories, or ENA/SRA/DDBJ run accessions | samtools 1.21, `ena_fastq.py` | – |
+| Alignment, as LOCATE requires (`-Y`: soft-clipped supplementary alignments) | minimap2 2.28 `-a -Y -x <preset>` | `results/align/{sample}.bam` |
+| Alignment QC | samtools stats / coverage | `results/qc/alignment_summary.tsv` |
+| TE insertion calling, assembly, annotation and genotyping | LOCATE 1.0.0 | `results/locate/{sample}/result.tsv`, `.vcf` |
+| Merge calls across samples; find sample-specific insertions | `merge_calls.py` (pysam) | `results/insertions/` |
+| Summaries: insertions per TE class and family, allele frequency, genotype, truncation, TSD and insertion length | `summarise_insertions.py` | `results/insertions/summary_*.tsv`, `results/plots/insertions.pdf` |
+| Genomic context (promoter, exon, intron, intergenic) and nearest gene | `annotate_sites.py` | `results/insertions/sites_annotated.tsv`, `results/plots/genomic_context.pdf` |
+| IGV slices around sample-specific insertions | pysam | `results/igv/` |
+| CpG methylation (optional): reference TE families, insertion flanks, differentially methylated TE copies | modkit 0.5.0, bedtools 2.31.1 | `results/methylation/`, `results/plots/methylation.pdf` |
+
+### Insertion tables
+
+| File | Content |
+|---|---|
+| `all_calls.tsv` | Every LOCATE call of every sample, passed or not, with LOCATE's `extra_info` split into columns (`te_class`, `truncation`, `hasTSD`, `hasPolyA`, read counts, …) |
+| `sites.tsv` | PASS calls merged across samples. Calls of different samples within `compare: max_dist` bp, and of the same TE class (`compare: match`), form one site. For each sample the table gives a status (`PASS`; `FAIL` = only a filtered call nearby; `-` = no call), the allele frequency, the genotype, the supporting reads and the read depth at the site |
+| `sample_specific.tsv` | Candidate de novo or somatic insertions (see below) |
+
+A site counts as **sample-specific** when all of these hold:
+- it PASSes in exactly one sample;
+- no other sample has any call there, passed or filtered;
+- every other sample has at least `compare: min_depth` reads (MAPQ ≥ `min_mapq`) over the site, so its absence is supported by data;
+- it does not overlap a `compare: known_insertions` BED, if one is given;
+- its sample is not in one of `compare: reference_conditions` (e.g. the parental line).
+
+## Installation
+
+```bash
+mamba create -n snakemake -c conda-forge -c bioconda snakemake=8.25.5
+conda activate snakemake   # needed for every snakemake command below
+git clone https://github.com/niekwit/long-read_TE.git
+```
+
+All tools are installed by Snakemake from `workflow/envs/` (`--sdm conda`). LOCATE comes from the author's `huzr` conda channel.
+
+## Usage
+
+### 1. Analysis directory
+
+Use a directory outside Dropbox or any other synced folder.
+
+```bash
+mkdir -p /path/to/analysis/config && cd /path/to/analysis
+ln -s /path/to/long-read_TE/workflow workflow
+cp /path/to/long-read_TE/config/{config.yaml,samples.csv} config/
+```
+
+### 2. Sample sheet (`config/samples.csv`)
+
+```
+sample,condition,platform,input
+HG002,control,hifi,/data/HG002.hifi_reads.bam
+sampleA,treated,ont_hq,/data/sampleA/bam_pass
+sampleB,treated,ont,ERR0000000;/data/sampleB_extra.fastq.gz
+```
+
+| Column | Content |
+|---|---|
+| `sample`, `condition` | Letters, digits and `_` only |
+| `platform` | A key of `align: presets` in `config.yaml`, which sets the minimap2 preset: `ont` (`map-ont`, R9.4.1 and older), `ont_hq` (`lr:hq`, Dorado R10.4.1), `hifi` (`map-hifi`), `clr` (`map-pb`) |
+| `input` | One or more entries separated by `;`. An entry can be a BAM file (unaligned or aligned; reads are realigned), a FASTQ file (`.fastq`/`.fq`, optionally `.gz`), a directory (every `*.bam` beneath it, or else every FASTQ, e.g. MinKNOW's `bam_pass/`), or an ENA/SRA/DDBJ run accession (`ERR…`, `SRR…`, `DRR…`), whose FASTQ files are downloaded from ENA |
+
+### 3. Genome
+
+**Human, fly or rice.** LOCATE's authors provide bundles with everything LOCATE needs: genome, TE consensus library and class file, RepeatMasker, gap and blacklist BEDs, and the two AutoGluon models. Set for example `genome: bundle: GRCh38`; the bundle (1.5 GB) is downloaded from <https://users.wenglab.org/boxu/LOCATE/data.html>.
+
+**Any other genome (e.g. mouse).** Set `bundle: ""` and give the files (paths or URLs; gzip is fine):
+
+```yaml
+genome:
+  name: mm39
+  bundle: ""
+  fasta: https://hgdownload.soe.ucsc.edu/goldenPath/mm39/bigZips/mm39.fa.gz
+  te_fasta: /data/mouse_TE_consensus.fa   # e.g. Dfam/RepeatMasker library
+  te_class: ""          # "" = from headers like L1MdTf_I#LINE/L1
+  rmsk: build           # run RepeatMasker with te_fasta (slow), or give a BED
+  gap: ""               # "" = runs of N in the genome
+  blacklist: ""
+  models_bundle: GRCh38 # borrow the GRCh38 models
+```
+
+- **TE library.** LOCATE reads the class file by line order and uses only the classes DNA, LTR, LINE, SINE and RETROPOSON. `prepare_te_library.py` cuts names at `#`, puts the classes in FASTA order, and drops other classes (satellites, simple repeats, …).
+- **RepeatMasker BED.** Its 4th column must be the TE name as it appears in the TE FASTA; LOCATE uses this to flag insertions into a copy of the same TE (`self2self`). `rmsk: build` guarantees this. A UCSC `rmsk` table only works if its repeat names match the library.
+- **Models.** Pretrained models exist only for GRCh38, Dm6 and IRGSPv1. They score clusters on read and alignment features (depth, clipping, mapping quality, divergence, background read length), not on sequence, so models trained on another genome can be used (`models_bundle`). They were not trained on that genome, though, so expect a different precision/recall. To train models for your genome on simulated data, and compare them with the borrowed ones, see [model_training/](model_training/README.md); it is based on the authors' training code ([doi:10.5281/zenodo.15723831](https://doi.org/10.5281/zenodo.15723831)).
+
+The reads are aligned to the same genome FASTA that LOCATE uses.
+
+### 4. Gene annotation
+
+`annotation: gtf` is a GTF with `transcript` and `exon` records (e.g. UCSC `ncbiRefSeq.gtf.gz`). Its chromosome names must match the genome FASTA. Set `annotation: run: false` to skip annotation and IGV slices.
+
+### 5. Methylation (optional)
+
+`methylation: run: true` adds a CpG methylation analysis for samples given as BAM files with MM/ML tags. Examples are Dorado `5mCG_5hmCG` or `5mC` models, or PacBio HiFi BAMs with 5mC calls. Samples given as FASTQ or accession are left out, with a warning.
+
+1. The MM/ML tags are kept through alignment (`samtools fastq -T MM,ML`, `minimap2 -y`). The run stops with an error if the first BAM of a sample has no MM tags.
+2. `modkit pileup --cpg --combine-strands` gives per-CpG methylation; with `combine_5hmc: true`, 5hmC counts as methylated (`--combine-mods`).
+3. Methylation is summed over all reference copies of each TE family (RepeatMasker BED) and each TE class, and genome-wide.
+4. Flank profiles: methylation in `bin`-bp bins up to `flank` bp around each insertion site, oriented by the TE strand. Each sample contributes to "with" (PASS call at the site) or "without" (no call), so the same loci can be compared with and without the insertion.
+5. With `diff: run: true`, a per-copy test finds reference TE copies that are differentially methylated between `condition_a` and `condition_b`. It uses Fisher's exact test on methylated/unmethylated calls pooled per condition, with Bonferroni correction.
+
+### 6. Run
+
+```bash
+snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs \
+    --cores 32 --resources download=2
+```
+
+`download=N` limits concurrent downloads. LOCATE's memory (`locate: mem_mb`) and threads are set in `config.yaml`.
+
+## Testing
+
+`.test/` holds a configuration for the dm6 test BAM shipped with LOCATE: simulated ONT reads at about 0.1× coverage, made into two samples (one given as BAM, one as a 50 % FASTQ subset):
+
+```bash
+mkdir -p /path/to/test/config && cd /path/to/test
+ln -s /path/to/long-read_TE/workflow workflow
+cp /path/to/long-read_TE/.test/config/* config/
+bash /path/to/long-read_TE/.test/get_test_data.sh   # needs samtools
+snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs --cores 8
+```
+
+This downloads the Dm6 bundle (≈ 400 MB) and the UCSC dm6 RefSeq GTF.
+
+## Software
+
+- LOCATE ([Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618)), with wtdbg2 and AutoGluon;
+- minimap2 ([Li 2018](https://doi.org/10.1093/bioinformatics/bty191));
+- SAMtools / HTSlib ([Danecek et al. 2021](https://doi.org/10.1093/gigascience/giab008));
+- seqtk;
+- RepeatMasker;
+- modkit (Oxford Nanopore Technologies);
+- bedtools ([Quinlan & Hall 2010](https://doi.org/10.1093/bioinformatics/btq033));
+- pysam, pandas, SciPy, statsmodels, matplotlib, seaborn.

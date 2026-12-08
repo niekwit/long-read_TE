@@ -1,0 +1,3 @@
+sample,condition,platform,input
+sampleA,control,ont,data/sampleA.bam
+sampleB,treated,ont,data/sampleB.fastq.gz

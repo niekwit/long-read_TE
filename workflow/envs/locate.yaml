@@ -1,0 +1,7 @@
+channels:
+  - huzr
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - huzr::locate=1.0.0

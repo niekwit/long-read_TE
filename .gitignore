@@ -218,3 +218,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# previous workflow version, kept locally only
+old/
+
+# Snakemake
+.snakemake/
+results/
+resources/
+logs/
+.test/results/
+.test/resources/
+.test/logs/
+.test/.snakemake/
+.test/data/

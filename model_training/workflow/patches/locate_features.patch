@@ -1,0 +1,49 @@
+diff --git a/LOCATE/Cluster.pyx b/LOCATE/Cluster.pyx
+index e2c4310..64c60c6 100644
+--- a/LOCATE/Cluster.pyx
++++ b/LOCATE/Cluster.pyx
+@@ -372,6 +372,18 @@ cpdef dict build_cluster(float bg_div, float bg_depth, float bg_read_len, object
+     # Step 5: Filter clusters
+     args.blacklist_ailist = new_ailist(cmd_args.blacklist_fn, chrom)
+     filter_by_blacklist(clt_arr, args)
++
++    # long-read_TE model training: with LOCATE_FEATURES_ONLY set, write the
++    # features of every cluster (the model input) and skip the models
++    if os.environ.get("LOCATE_FEATURES_ONLY"):
++        features_df = pd.DataFrame(clt_arr)
++        features_df.insert(0, "chrom", (<bytes> chrom).decode())
++        features_df.to_csv("tmp_build/features_{}.tsv".format(tid), sep="\t", index=False)
++        cluster_data[tid] = (clt_arr, seg_arr)
++        genome_bam.close()
++        del genome_bam
++        return cluster_data
++
+     clt_arr = filter_by_model(clt_arr, cmd_args)
+ 
+     # Step 6: Output cluster sequences
+diff --git a/LOCATE/ParallelTaskExecutor.pyx b/LOCATE/ParallelTaskExecutor.pyx
+index a6fc846..5a8fe5e 100755
+--- a/LOCATE/ParallelTaskExecutor.pyx
++++ b/LOCATE/ParallelTaskExecutor.pyx
+@@ -54,6 +54,9 @@ cdef list allocate_threads(int total_threads, int num_tasks):
+     Returns:
+         list[int]: A list of thread counts for each task.
+     """
++    # long-read_TE: no tasks (e.g. no cluster to assemble) gave a ZeroDivisionError
++    if num_tasks <= 0:
++        return []
+     base_thread = total_threads // num_tasks
+     extra_threads = total_threads % num_tasks
+     return [base_thread + 1 if i < extra_threads else base_thread for i in range(num_tasks)]
+@@ -102,6 +105,11 @@ cpdef object run_in_parallel(object cmd_args):
+         cluster_data_by_tid = build_clusters(executor, cmd_args, background_info, max_workers)
+         logger.info("Stage 4/8: Done")
+ 
++        # long-read_TE model training: stop after the cluster features
++        if os.environ.get("LOCATE_FEATURES_ONLY"):
++            logger.info("LOCATE_FEATURES_ONLY: features written to tmp_build/features_*.tsv")
++            return cluster_data_by_tid
++
+         # 6. Local Assembly
+         logger.info("Stage 5/8: Performing local assembly...")
+         high_quality_clusters = get_high_quality_clusters(cluster_data_by_tid)

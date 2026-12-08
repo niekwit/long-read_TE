@@ -1,0 +1,15 @@
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  # the simulator's setup.py uses distutils (removed in Python 3.12)
+  - python=3.10
+  - cython=3.0
+  - setuptools
+  - c-compiler
+  - pysam=0.22
+  - scipy
+  - samtools=1.21
+  - curl
+  - patch

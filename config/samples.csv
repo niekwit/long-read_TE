@@ -1,0 +1,4 @@
+sample,condition,platform,input
+HG002,control,hifi,/path/to/HG002.hifi_reads.bam
+sampleA,treated,ont_hq,/path/to/sampleA/bam_pass
+sampleB,treated,ont,ERR0000000

@@ -1,0 +1,60 @@
+"""
+long-read_TE: transposable element (TE) insertion analysis of long-read
+whole-genome sequencing data (ONT or PacBio) with LOCATE
+(Hu et al. 2026, Cell Rep Methods, doi:10.1016/j.crmeth.2026.101618).
+
+Steps:
+  1. Resources: a published LOCATE bundle (GRCh38, Dm6, IRGSPv1) or a custom
+     genome (genome FASTA, TE consensus library and class file, RepeatMasker,
+     gap and blacklist BEDs, AutoGluon filter models).
+  2. Reads: BAM (e.g. Dorado modBAM, PacBio HiFi), FASTQ or ENA/SRA run
+     accessions, aligned with minimap2 -a -Y; alignment QC with samtools.
+  3. LOCATE per sample: detect, assemble, annotate and genotype TE insertions
+     (TSV + VCF).
+  4. Cross-sample comparison: merge calls into sites and find sample-specific
+     (candidate de novo/somatic) insertions with read-depth support in all
+     other samples.
+  5. Summaries and plots: insertions per TE class/family, allele frequency,
+     genotype, truncation, TSD length.
+  6. Annotation (optional): genomic context of each site from a GTF, and IGV
+     BAM slices around sample-specific insertions.
+  7. Methylation (optional, BAM input with MM/ML tags): modkit CpG pileup,
+     methylation per reference TE family, around insertion sites, and
+     differentially methylated TE copies between two conditions.
+"""
+
+from snakemake.utils import min_version
+
+min_version("8.25.5")
+
+VERSION = "0.1.0"
+
+
+configfile: "config/config.yaml"
+
+
+include: "rules/common.smk"
+
+
+wildcard_constraints:
+    sample="|".join(re.escape(s) for s in SAMPLES),
+    accession=r"[EDS]RR\d+",
+    bundle="|".join(BUNDLES),
+
+
+include: "rules/resources.smk"
+include: "rules/reads.smk"
+include: "rules/align.smk"
+include: "rules/locate.smk"
+include: "rules/compare.smk"
+include: "rules/annotate.smk"
+include: "rules/methylation.smk"
+
+
+localrules:
+    all,
+
+
+rule all:
+    input:
+        targets(),

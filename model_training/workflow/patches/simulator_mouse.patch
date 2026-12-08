@@ -1,0 +1,86 @@
+diff --git a/simulation/define_pgdf_utils.pyx b/simulation/define_pgdf_utils.pyx
+index 757d882..e5b09d4 100644
+--- a/simulation/define_pgdf_utils.pyx
++++ b/simulation/define_pgdf_utils.pyx
+@@ -1,6 +1,13 @@
+ import random
+ import re
+ 
++# long-read_TE: TE orders for somatic insertions, set from --somatic-tes
++SOMATIC_ORDERS = []
++
++cpdef setSomaticOrders(list orders):
++    global SOMATIC_ORDERS
++    SOMATIC_ORDERS = list(orders)
++
+ cpdef set getGermOrder(int numGerm, int numSoma):
+     cdef set germOrderSet = set()
+     cdef int numTotal = numGerm + numSoma - 1
+@@ -117,6 +124,8 @@ cpdef tuple defineIns(int insOrder, dict teDict, int numTe, str insType, object
+ cdef int getTeOrderTrain(str insType, int numTe, str species):
+     if insType == "g":
+         return random.randint(1, numTe)
++    if SOMATIC_ORDERS:
++        return random.choice(SOMATIC_ORDERS)
+     if species == "human":
+         # Alu、HERVK、LINE1、SVA
+         return random.choice([1, 2, 3, 4])
+@@ -255,14 +264,16 @@ cpdef defineBody(dict insIdToExpressDict, str chrom, int minDist, int maxDist, s
+ 
+         ### Set Insertion Frequency ###
+         if insOrder in germOrderSet:
+-            if args.species == "human":
++            # long-read_TE: "fly" = uniform 0.1-1 (outbred pools); any other
++            # species (human, mouse, ...) = mostly heterozygous/homozygous
++            if args.species == "fly":
++                frequency = random.uniform(0.1, 1)
++            else:
+                 frequency = random.random()
+                 if frequency < 0.1:
+                     frequency = random.uniform(0.1, 1)
+                 else:
+                     frequency = random.choice((0.5, 1))
+-            if args.species == "fly":
+-                frequency = random.uniform(0.1, 1)
+             numGenome = int(frequency * args.numTotalGenome)
+         else:
+             frequency = float(1) / args.numTotalGenome
+diff --git a/simulation/define_population_genome.py b/simulation/define_population_genome.py
+index cd7d2dd..f5976aa 100644
+--- a/simulation/define_population_genome.py
++++ b/simulation/define_population_genome.py
+@@ -1,5 +1,6 @@
+ import argparse
+-from define_pgdf_utils import getGermOrder, defineHeader, defineBody
++import random
++from define_pgdf_utils import getGermOrder, defineHeader, defineBody, setSomaticOrders
+ 
+ 
+ def getArgs():
+@@ -17,6 +18,9 @@ def getArgs():
+     parser.add_argument("--truncProb", type=float, dest="truncProb", help="Probability of constructing a truncation on an inserted sequence")
+     parser.add_argument("--nestProb", type=float, dest="nestProb", help="Probability of constructing a nested insertion on an inserted sequence")
+     parser.add_argument("--mode", type=int, dest="mode", help="Generate data for: (1)model training or (2)benchmarking")
++    # long-read_TE: species-independent choice of somatic TEs, and a seed
++    parser.add_argument("--somatic-tes", type=str, dest="somaticTes", default="", help="comma-separated TE names (as in --te-seqs) used for somatic insertions; overrides the --species lists")
++    parser.add_argument("--seed", type=int, dest="seed", default=None, help="random seed")
+     
+     args = parser.parse_args()
+     return args
+@@ -24,6 +28,16 @@ def getArgs():
+ 
+ if __name__ == '__main__':
+     args = getArgs()
++    if args.seed is not None:
++        random.seed(args.seed)
++    if args.somaticTes:
++        # TE order = 1-based line number in the TE FASTA index, as in defineHeader
++        order = {row.split()[0]: i + 1 for i, row in enumerate(open(args.teFa + ".fai")) if row.strip()}
++        wanted = [t.strip() for t in args.somaticTes.split(",") if t.strip()]
++        missing = [t for t in wanted if t not in order]
++        if missing:
++            raise ValueError("--somatic-tes not in " + args.teFa + ": " + ", ".join(missing))
++        setSomaticOrders([order[t] for t in wanted])
+ 
+     if (args.numGerm + args.numSoma) > 0:        
+         germOrderSet = getGermOrder(args.numGerm, args.numSoma)
