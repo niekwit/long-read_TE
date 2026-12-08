@@ -70,6 +70,23 @@ compare:
   known_window: 100 # bp around known insertions
 
 # -----------------------------------------------------------------------------
+# Optional second caller: sTELLeR (Bilgrav Saether & Eisfeldt 2024,
+# Bioinformatics 40:btae686). Fast, assembly- and model-free; calls only
+# insertions supported by several reads (germline / high-frequency), so it
+# confirms LOCATE's high-frequency calls, not its single-read ones. Its calls
+# are matched with LOCATE's per sample using compare: max_dist and match.
+# -----------------------------------------------------------------------------
+steller:
+  run: true
+  sr: 1 # test data are ~0.1x
+  max_reads: 100 # skip clusters with more reads (repeats/collapsed regions)
+  mapq: 20 # minimum mapping quality of reads used
+  mem_mb: 8000
+  # sTELLeR style (ont, hifi or pb) per platform; by default derived from the
+  # minimap2 preset (map-ont, lr:hq -> ont; map-hifi -> hifi; map-pb -> pb)
+  style: {}
+
+# -----------------------------------------------------------------------------
 # Gene annotation of insertion sites and IGV slices
 # -----------------------------------------------------------------------------
 annotation:

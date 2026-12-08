@@ -11,6 +11,8 @@ Steps:
      accessions, aligned with minimap2 -a -Y; alignment QC with samtools.
   3. LOCATE per sample: detect, assemble, annotate and genotype TE insertions
      (TSV + VCF).
+  3b. sTELLeR (optional): independent second caller per sample, matched with
+     the LOCATE calls into a consensus (calls found by both callers).
   4. Cross-sample comparison: merge calls into sites and find sample-specific
      (candidate de novo/somatic) insertions with read-depth support in all
      other samples.
@@ -47,6 +49,7 @@ include: "rules/reads.smk"
 include: "rules/align.smk"
 include: "rules/locate.smk"
 include: "rules/compare.smk"
+include: "rules/steller.smk"
 include: "rules/annotate.smk"
 include: "rules/methylation.smk"
 
