@@ -207,8 +207,8 @@ def main():
         df = pd.DataFrame(rows)
         out.append(df)
 
-        if df.empty:
-            continue
+        if df.empty:  # still report the sample, with zero counts
+            df = pd.DataFrame(columns=CALL_COLS)
         loc["_both"] = loc.index.isin(paired_l)
         loc["_multi"] = (
             pd.to_numeric(loc["total_support"], errors="coerce") > a.steller_sr
