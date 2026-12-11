@@ -190,6 +190,9 @@ def main():
     calls = pd.concat(
         [read_calls(s, c, tsv) for s, c, tsv, _ in info], ignore_index=True
     )
+    # without any call the column is object dtype, and calls[calls["passed"]]
+    # would then select columns instead of rows
+    calls["passed"] = calls["passed"].astype(bool)
     calls = calls.sort_values(["sample", "chrom", "start"])
     calls.to_csv(a.out_calls, sep="\t", index=False)
     print(f"{len(calls)} calls, {int(calls['passed'].sum())} PASS", file=sys.stderr)
@@ -265,7 +268,11 @@ def main():
                 "n_pass",
                 "pass_samples",
                 "known",
-                "specific_sample",
+            ]
+            + [
+                f"{x}_{s}"
+                for s in samples
+                for x in ("status", "freq", "gt", "support", "depth")
             ]
         )
     else:
