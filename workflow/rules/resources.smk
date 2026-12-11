@@ -117,8 +117,11 @@ if GENOME.get("rmsk") == "build":
             outdir="resources/genome/repeatmasker",
             # each RepeatMasker job runs 4 rmblast threads
             pa=lambda w, threads: max(1, threads // 4),
+        # FAMDB_DIR="": the bioconda RepeatMasker points FAMDB_DIR at a FamDB
+        # install without its *.h5 database, and then runs "famdb.py info" even
+        # with -lib, which fails. -lib needs no FamDB.
         shell:
-            "(RepeatMasker -lib {input.lib} -pa {params.pa} -nolow -norna -no_is "
+            "(FAMDB_DIR='' RepeatMasker -lib {input.lib} -pa {params.pa} -nolow -norna -no_is "
             "-dir {params.outdir} {input.genome} && "
             "rm -f {params.outdir}/genome.fa.masked {params.outdir}/genome.fa.cat.gz) "
             "> {log} 2>&1"

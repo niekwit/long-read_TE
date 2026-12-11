@@ -52,8 +52,10 @@ rule summarise_insertions:
         script=f"{SCRIPTS}/summarise_insertions.py",
         top=config.get("plots", {}).get("top_families", 20),
         title=GENOME["name"],
+        samples=[f"{s}:{CSV.loc[s, 'condition']}" for s in SAMPLES],
     shell:
         "python {params.script} --calls {input.calls} --specific {input.specific} "
+        "--samples {params.samples} "
         "--top-families {params.top} --title {params.title:q} "
         "--out-class {output.by_class} --out-family {output.by_family} "
         "--out-specific {output.specific} --pdf {output.pdf} > {log} 2>&1"
