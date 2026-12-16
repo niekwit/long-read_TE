@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  Formatting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Formatting
+        uses: super-linter/super-linter@v9
+        env:
+          VALIDATE_ALL_CODEBASE: false
+          DEFAULT_BRANCH: main
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VALIDATE_SNAKEMAKE_SNAKEFMT: true
+          VALIDATE_YAML_PRETTIER: true
+
+  Linting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The sample sheet is checked when the workflow is parsed, so linting
+      # needs the test reads too
+      - name: Get test data
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq samtools
+          cd .test && bash get_test_data.sh
+
+      - name: Lint workflow
+        uses: snakemake/snakemake-github-action@v2
+        with:
+          directory: .test
+          snakefile: workflow/Snakefile
+          snakemake-version: "8.25.5"
+          args: "--lint"
+
+  Testing:
+    runs-on: ubuntu-latest
+    needs:
+      - Linting
+      - Formatting
+    steps:
+      # The LOCATE conda env alone is about 6 GB
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v2
+        with:
+          # removing the large apt packages takes several minutes
+          large-packages: false
+
+      - uses: actions/checkout@v7
+
+      - name: Get test data
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq samtools
+          cd .test && bash get_test_data.sh
+
+      - name: Test workflow
+        uses: snakemake/snakemake-github-action@v2
+        with:
+          directory: .test
+          snakefile: workflow/Snakefile
+          snakemake-version: "8.25.5"
+          show-disk-usage-on-error: true
+          args: "--sdm conda --show-failed-logs --cores 4 --conda-cleanup-pkgs cache --all-temp"

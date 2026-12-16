@@ -41,9 +41,9 @@ rule locate:
         # 1.0.0; locate_no_clusters.sh then writes an empty result (any other
         # error still fails the job).
         "export GLIBC_TUNABLES=glibc.rtld.execstack=2; "
-        "locate -b \"$(realpath {input.bam:q})\" -R \"$(realpath {input.ref:q})\" "
-        "-T \"$(realpath {input.te:q})\" -C \"$(realpath {input.te_class:q})\" "
-        "-H \"$(realpath {input.high:q})\" -L \"$(realpath {input.low:q})\" "
+        'locate -b "$(realpath {input.bam:q})" -R "$(realpath {input.ref:q})" '
+        '-T "$(realpath {input.te:q})" -C "$(realpath {input.te_class:q})" '
+        '-H "$(realpath {input.high:q})" -L "$(realpath {input.low:q})" '
         "{params.optional} -G {params.genotyper} -F both -t {threads} {params.extra} "
         "-o {params.outdir} > {log} 2>&1 || "
         f"bash {SCRIPTS}/locate_no_clusters.sh "

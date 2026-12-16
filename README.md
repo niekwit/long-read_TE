@@ -1,6 +1,7 @@
 # Snakemake workflow: `long-read_TE`
 
 [![Snakemake](https://img.shields.io/badge/snakemake-≥8.25.5-brightgreen.svg)](https://snakemake.github.io)
+[![GitHub actions status](https://github.com/niekwit/long-read_TE/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/niekwit/long-read_TE/actions/workflows/main.yaml?query=branch%3Amain)
 [![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
 
 This workflow finds transposable element (TE) insertions in long-read whole-genome sequencing data (ONT or PacBio) with [LOCATE](https://github.com/red-t/LOCATE), and compares them across samples.
@@ -157,6 +158,8 @@ snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs --cores 8
 ```
 
 This downloads the Dm6 bundle (≈ 400 MB) and the UCSC dm6 RefSeq GTF.
+
+GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs this test on every pull request to `main` and every push to `main`. It also checks formatting of the changed files (snakefmt for Snakemake files, Prettier for YAML) and runs `snakemake --lint`.
 
 ## Software
 
