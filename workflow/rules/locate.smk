@@ -37,11 +37,15 @@ rule locate:
         # LOCATE changes into its output directory, so all paths are absolute.
         # The torch build pinned by autogluon 1.0 needs an executable stack,
         # which glibc >= 2.41 refuses unless this tunable is set (older glibc
-        # ignores it).
+        # ignores it). A sample without any candidate cluster crashes LOCATE
+        # 1.0.0; locate_no_clusters.sh then writes an empty result (any other
+        # error still fails the job).
         "export GLIBC_TUNABLES=glibc.rtld.execstack=2; "
         "locate -b \"$(realpath {input.bam:q})\" -R \"$(realpath {input.ref:q})\" "
         "-T \"$(realpath {input.te:q})\" -C \"$(realpath {input.te_class:q})\" "
         "-H \"$(realpath {input.high:q})\" -L \"$(realpath {input.low:q})\" "
         "{params.optional} -G {params.genotyper} -F both -t {threads} {params.extra} "
-        "-o {params.outdir} > {log} 2>&1; "
+        "-o {params.outdir} > {log} 2>&1 || "
+        f"bash {SCRIPTS}/locate_no_clusters.sh "
+        "{log} {output.tsv:q} {output.vcf:q} {wildcards.sample}; "
         "{params.cleanup}"
