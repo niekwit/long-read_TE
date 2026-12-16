@@ -8,7 +8,8 @@ Steps:
      genome (genome FASTA, TE consensus library and class file, RepeatMasker,
      gap and blacklist BEDs, AutoGluon filter models).
   2. Reads: BAM (e.g. Dorado modBAM, PacBio HiFi), FASTQ or ENA/SRA run
-     accessions, aligned with minimap2 -a -Y; alignment QC with samtools.
+     accessions, aligned with minimap2 -a -Y. Read QC with NanoPlot and
+     NanoComp, alignment QC with samtools, both collected by MultiQC.
   3. LOCATE per sample: detect, assemble, annotate and genotype TE insertions
      (TSV + VCF).
   3b. sTELLeR (optional): independent second caller per sample, matched with
@@ -47,6 +48,7 @@ wildcard_constraints:
 include: "rules/resources.smk"
 include: "rules/reads.smk"
 include: "rules/align.smk"
+include: "rules/qc.smk"
 include: "rules/locate.smk"
 include: "rules/compare.smk"
 include: "rules/steller.smk"
