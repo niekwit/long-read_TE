@@ -1,0 +1,8 @@
+# Sample names in the MultiQC report: strip only the suffixes of the files the
+# workflow passes in. MultiQC's default cleaning also cuts at strings such as
+# "_ccs", ".fastq" or ".trimmed", which can merge different samples
+# (HG002_ccs1 and HG002_ccs2 would both become HG002).
+fn_clean_exts:
+  - "_NanoStats.txt"
+  - ".stats.txt"
+fn_clean_trim: []

@@ -17,7 +17,9 @@ LOCATE finds clusters of clipped and spanning reads at candidate insertion sites
 | Reference files: a published LOCATE bundle (GRCh38, Dm6, IRGSPv1), or your own genome | curl, `prepare_te_library.py`, seqtk, optional RepeatMasker 4.2.4 | `resources/genome/` |
 | Reads: BAM, FASTQ, directories, or ENA/SRA/DDBJ run accessions | samtools 1.21, `ena_fastq.py` | – |
 | Alignment, as LOCATE requires (`-Y`: soft-clipped supplementary alignments) | minimap2 2.28 `-a -Y -x <preset>` | `results/align/{sample}.bam` |
+| Read QC, before alignment: read length, N50, read quality, yield | NanoPlot 1.48.0, NanoComp 1.25.6 | `results/qc/nanoplot/{sample}/`, `results/qc/nanocomp/` |
 | Alignment QC | samtools stats / coverage | `results/qc/alignment_summary.tsv` |
+| QC report of all samples (NanoPlot and samtools stats) | MultiQC 1.35 | `results/qc/multiqc_report.html` |
 | TE insertion calling, assembly, annotation and genotyping | LOCATE 1.0.0 | `results/locate/{sample}/result.tsv`, `.vcf` |
 | Second caller (optional), matched with LOCATE per sample | sTELLeR (commit `248b95a`) | `results/steller/{sample}/{sample}.vcf`, `results/insertions/caller_consensus.tsv`, `caller_concordance.tsv` |
 | Merge calls across samples; find sample-specific insertions | `merge_calls.py` (pysam) | `results/insertions/` |
@@ -167,6 +169,8 @@ GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs
 - sTELLeR ([Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686)), optional;
 - minimap2 ([Li 2018](https://doi.org/10.1093/bioinformatics/bty191));
 - SAMtools / HTSlib ([Danecek et al. 2021](https://doi.org/10.1093/gigascience/giab008));
+- NanoPlot and NanoComp ([De Coster & Rademakers 2023](https://doi.org/10.1093/bioinformatics/btad311));
+- MultiQC ([Ewels et al. 2016](https://doi.org/10.1093/bioinformatics/btw354));
 - seqtk;
 - RepeatMasker;
 - modkit (Oxford Nanopore Technologies);

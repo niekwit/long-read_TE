@@ -285,6 +285,8 @@ def locate_optional(wildcards, input):
 def targets():
     t = [
         "results/qc/alignment_summary.tsv",
+        "results/qc/nanocomp/NanoComp-report.html",
+        "results/qc/multiqc_report.html",
         expand("results/locate/{sample}/result.tsv", sample=SAMPLES),
         "results/insertions/all_calls.tsv",
         "results/insertions/sites.tsv",
