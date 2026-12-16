@@ -33,7 +33,18 @@ simulation:
   # TEs used for somatic insertions (names as in te_fasta). Germline insertions
   # use all TEs of the library. Default: the mouse families that are still
   # active (TLDR mouse library names, see README).
-  somatic_tes: [L1Md_TFIII, L1MdA_I, L1MdGf_I, L1MdTf_I, L1MdTf_II, IAP_LTR, Etn_LTR, B1, B2]
+  somatic_tes:
+    [
+      L1Md_TFIII,
+      L1MdA_I,
+      L1MdGf_I,
+      L1MdTf_I,
+      L1MdTf_II,
+      IAP_LTR,
+      Etn_LTR,
+      B1,
+      B2,
+    ]
   population: 100 # haploid genomes per dataset
   sub_population: 5 # haploid genomes simulated together (memory)
   germline_count: 3000 # germline insertions per genome (scaled to the contigs)
