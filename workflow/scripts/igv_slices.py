@@ -20,7 +20,7 @@ def main():
     a = p.parse_args()
 
     os.makedirs(a.outdir, exist_ok=True)
-    spec = pd.read_csv(a.specific, sep="\t", dtype={"chrom": str})
+    spec = pd.read_csv(a.specific, sep="\t", dtype={"chrom": str, "sample": str})
     bams = {os.path.basename(b)[: -len(".bam")]: pysam.AlignmentFile(b) for b in a.bams}
 
     with open(os.path.join(a.outdir, "sample_specific.bed"), "w") as bed:

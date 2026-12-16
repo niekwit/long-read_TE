@@ -14,7 +14,8 @@ properties:
       rmsk: { type: string, default: "" }
       gap: { type: string, default: "" }
       blacklist: { type: string, default: "" }
-      models_bundle: { type: string, enum: ["", "GRCh38", "Dm6", "IRGSPv1"], default: "" }
+      models_bundle:
+        { type: string, enum: ["", "GRCh38", "Dm6", "IRGSPv1"], default: "" }
       high_freq_model: { type: string, default: "" }
       low_freq_model: { type: string, default: "" }
     required: [name, bundle]
@@ -42,7 +43,8 @@ properties:
       match: { type: string, enum: [class, family, none] }
       min_depth: { type: integer, minimum: 0 }
       min_mapq: { type: integer, minimum: 0 }
-      reference_conditions: { type: array, items: { type: string }, default: [] }
+      reference_conditions:
+        { type: array, items: { type: string }, default: [] }
       known_insertions: { type: string, default: "" }
       known_window: { type: integer, minimum: 0, default: 100 }
     required: [max_dist, match, min_depth, min_mapq]
@@ -64,7 +66,14 @@ properties:
     properties:
       run: { type: boolean }
       gtf: { type: string }
-      promoter: { type: array, items: { type: integer }, minItems: 2, maxItems: 2, default: [1000, 500] }
+      promoter:
+        {
+          type: array,
+          items: { type: integer },
+          minItems: 2,
+          maxItems: 2,
+          default: [1000, 500],
+        }
       igv_flank: { type: integer, minimum: 0, default: 5000 }
     required: [run]
   methylation:

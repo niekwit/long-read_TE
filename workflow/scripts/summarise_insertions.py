@@ -57,6 +57,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--calls", required=True)
     p.add_argument("--specific", required=True)
+    p.add_argument(
+        "--samples",
+        nargs="+",
+        required=True,
+        help="sample:condition, in output order (samples without calls included)",
+    )
     p.add_argument("--top-families", type=int, default=20)
     p.add_argument("--title", default="")
     p.add_argument("--out-class", required=True)
@@ -65,10 +71,16 @@ def main():
     p.add_argument("--pdf", required=True)
     a = p.parse_args()
 
-    calls = pd.read_csv(a.calls, sep="\t", dtype={"chrom": str}, low_memory=False)
-    spec = pd.read_csv(a.specific, sep="\t", dtype={"chrom": str}, low_memory=False)
-    samples = list(dict.fromkeys(calls["sample"])) if not calls.empty else []
-    cond = calls.drop_duplicates("sample").set_index("sample")["condition"].to_dict()
+    # sample as str: all-digit names (1, 2, 007) would otherwise be read as
+    # integers and match none of the --samples labels
+    dtype = {"chrom": str, "sample": str}
+    calls = pd.read_csv(a.calls, sep="\t", dtype=dtype, low_memory=False)
+    spec = pd.read_csv(a.specific, sep="\t", dtype=dtype, low_memory=False)
+    samples = [x.split(":", 1)[0] for x in a.samples]
+    cond = dict(x.split(":", 1) for x in a.samples)
+    # without any call the column is object dtype, and calls[calls["passed"]]
+    # would then select columns instead of rows
+    calls["passed"] = calls["passed"].astype(bool)
     ok = calls[calls["passed"]].copy()
     cls = classes(ok) if not ok.empty else []
 
@@ -79,7 +91,7 @@ def main():
         .unstack(fill_value=0)
         .reindex(index=samples, columns=cls, fill_value=0)
     )
-    by_class["total_pass"] = by_class.sum(axis=1)
+    by_class["total_pass"] = by_class.sum(axis=1).astype(int)
     by_class["total_calls"] = (
         calls.groupby("sample").size().reindex(samples, fill_value=0)
     )
@@ -99,9 +111,12 @@ def main():
         .unstack(fill_value=0)
         .reindex(columns=samples, fill_value=0)
     )
-    by_family["total"] = by_family.sum(axis=1)
-    by_family = by_family.sort_values("total", ascending=False)
-    by_family.to_csv(a.out_family, sep="\t")
+    # the total stays out of by_family, so a sample named "total" keeps its
+    # own column in the table and the heatmap
+    fam_total = by_family.sum(axis=1).rename("total")
+    order = fam_total.sort_values(ascending=False, kind="stable").index
+    by_family, fam_total = by_family.loc[order], fam_total.loc[order]
+    pd.concat([by_family, fam_total], axis=1).to_csv(a.out_family, sep="\t")
 
     spec_cls = classes(spec) if not spec.empty else []
     spec_tab = (
@@ -110,7 +125,7 @@ def main():
         .unstack(fill_value=0)
         .reindex(index=samples, columns=spec_cls, fill_value=0)
     )
-    spec_tab["total"] = spec_tab.sum(axis=1)
+    spec_tab["total"] = spec_tab.sum(axis=1).astype(int)
     spec_tab.insert(0, "condition", [cond[s] for s in samples])
     spec_tab.to_csv(a.out_specific, sep="\t")
 
