@@ -71,8 +71,11 @@ def main():
     p.add_argument("--pdf", required=True)
     a = p.parse_args()
 
-    calls = pd.read_csv(a.calls, sep="\t", dtype={"chrom": str}, low_memory=False)
-    spec = pd.read_csv(a.specific, sep="\t", dtype={"chrom": str}, low_memory=False)
+    # sample as str: all-digit names (1, 2, 007) would otherwise be read as
+    # integers and match none of the --samples labels
+    dtype = {"chrom": str, "sample": str}
+    calls = pd.read_csv(a.calls, sep="\t", dtype=dtype, low_memory=False)
+    spec = pd.read_csv(a.specific, sep="\t", dtype=dtype, low_memory=False)
     samples = [x.split(":", 1)[0] for x in a.samples]
     cond = dict(x.split(":", 1) for x in a.samples)
     # without any call the column is object dtype, and calls[calls["passed"]]
@@ -108,9 +111,12 @@ def main():
         .unstack(fill_value=0)
         .reindex(columns=samples, fill_value=0)
     )
-    by_family["total"] = by_family.sum(axis=1)
-    by_family = by_family.sort_values("total", ascending=False)
-    by_family.to_csv(a.out_family, sep="\t")
+    # the total stays out of by_family, so a sample named "total" keeps its
+    # own column in the table and the heatmap
+    fam_total = by_family.sum(axis=1).rename("total")
+    order = fam_total.sort_values(ascending=False, kind="stable").index
+    by_family, fam_total = by_family.loc[order], fam_total.loc[order]
+    pd.concat([by_family, fam_total], axis=1).to_csv(a.out_family, sep="\t")
 
     spec_cls = classes(spec) if not spec.empty else []
     spec_tab = (
