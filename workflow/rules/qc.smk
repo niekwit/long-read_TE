@@ -1,9 +1,8 @@
 rule nanoplot:
     """
-    Read QC of all inputs of a sample, before alignment. The reads are streamed
-    as for the alignment (BAM input: primary records only), turned into an
-    unaligned BAM and read by NanoPlot from stdin, so BAM, FASTQ and mixed
-    inputs are handled alike and nothing is written to disk.
+    Read QC of all inputs of a sample, before alignment (see
+    nanoplot_reads.sh: reads streamed as for the alignment, length-only QC
+    for BAMs without base qualities).
     --no_static: static PNGs need Chrome (kaleido >= 1), so only the HTML plots
     are made. --tsv_stats: the plain-text stats file breaks NanoPlot's own report
     when read names contain ':'.
@@ -23,13 +22,10 @@ rule nanoplot:
         mem_mb=8000,
     params:
         outdir=lambda w, output: os.path.dirname(output.report),
-        stream=f"{SCRIPTS}/stream_reads.sh",
+        script=f"{SCRIPTS}/nanoplot_reads.sh",
     shell:
-        "(bash {params.stream} {input.reads:q} "
-        "| samtools import -u -0 - "
-        "| NanoPlot --ubam /dev/stdin -t {threads} --no_static --tsv_stats --store "
-        "--title {wildcards.sample} -o {params.outdir} -p {wildcards.sample}_) "
-        "> {log} 2>&1"
+        "bash {params.script} {params.outdir} {wildcards.sample} {threads} "
+        "{resources.tmpdir} {input.reads:q} > {log} 2>&1"
 
 
 rule nanocomp:
@@ -72,6 +68,8 @@ rule multiqc:
         "../envs/multiqc.yaml"
     params:
         outdir=lambda w, output: os.path.dirname(output[0]),
+        config=os.path.join(workflow.basedir, "config", "multiqc_config.yaml"),
     shell:
-        "multiqc --force --no-ai --filename multiqc_report.html -o {params.outdir} "
+        "multiqc --force --no-ai -c {params.config} --filename multiqc_report.html "
+        "-o {params.outdir} "
         "{input.nanostats:q} {input.stats:q} > {log} 2>&1"
