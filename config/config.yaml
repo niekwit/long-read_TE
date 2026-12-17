@@ -135,7 +135,7 @@ methylation:
     min_consensus_fraction: 0.9
     max_elements: 100 # copies drawn per panel (random sample)
     min_calls: 100 # methylation calls a copy needs to be plotted
-    meanplot_cutoff: 0 # calls per position for the mean profile; 0 = median calls per copy
+    meanplot_cutoff: 0 # copies per position for the mean profile; 0 = Methylartist's rule (median positions per copy, see README)
     # Locus plots (Fig. 4c): reads, genes (annotation: gtf) and reference TEs
     # of a region. name: chrom:start-end, or name: {interval: chrom:start-end,
     # highlight: start-end} to shade part of it (e.g. an L1 5'UTR).

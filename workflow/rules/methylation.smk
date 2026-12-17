@@ -323,8 +323,10 @@ if METH_RUN:
         params:
             interval=lambda w: MA_REGIONS[w.region]["interval"],
             script=f"{SCRIPTS}/methylartist_locus.sh",
-            gtf=lambda w, input: input.gtf[0] if input.gtf else "",
-            highlight=lambda w: MA_REGIONS[w.region]["highlight"] or "",
+            # quoted here: Snakemake's :q drops empty strings, which would
+            # shift the wrapper's positional arguments
+            gtf=lambda w, input: shlex.quote(input.gtf[0] if input.gtf else ""),
+            highlight=lambda w: shlex.quote(MA_REGIONS[w.region]["highlight"] or ""),
         shell:
             "bash {params.script} {output} {params.interval:q} {input.ref} "
-            "{input.tes} {params.highlight:q} {params.gtf:q} {input.bams} > {log} 2>&1"
+            "{input.tes} {params.highlight} {params.gtf} {input.bams} > {log} 2>&1"

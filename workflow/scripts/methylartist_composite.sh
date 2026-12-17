@@ -8,8 +8,9 @@
 # fraction, where Methylartist counts a CpG called 5hmC as not methylated.
 # --meanplot_cutoff 1 keeps every position of every copy in the table; the
 # figure applies the cutoff for the mean. Methylartist's own figure is not kept.
-# Methylartist 1.6.0 fails on a BAM without reads, so groups without reads at
-# the copies are left out (their panels in the figure are empty). If no copy has
+# Methylartist 1.6.0 fails on a BAM without (tagged) reads, so groups without
+# primary alignments, or without reads with MM tags, at the copies are left out
+# (their panels in the figure are empty). If no copy has
 # enough calls ("no successful alignments!"), there is no full-length copy, or
 # no group has reads, the table has only its header. Any other error before the
 # table is written fails the job.
@@ -24,25 +25,34 @@ fraction=$6
 mincalls=$7
 shift 7
 header=$'chrom\tstart\tend\tstrand\tsample\tcoord\tmeth'
-# Methylartist plots the only modification in a BAM whatever --mod asks for, so
-# a BAM without 5mC calls must fail rather than be plotted as mCpG.
-# Searches primary alignments until the first C+m tag (the whole BAM if none).
-has_5mc() {
-    (set +o pipefail
-    samtools view -F 0x900 "$1" | grep -m 1 -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
+# Methylartist takes the modifications from the first record with an MM tag (of
+# all records) and uses the only one there is, whatever --mod asks for. A group
+# is used only if that record has a 5mC (C+m) entry, so that another
+# modification is never plotted as mCpG.
+first_mm() {
+    grep -m 1 -oP '\tM[Mm]:Z:\K[^\t]*' < <(samtools view "$1") || true
 }
 
 bams=""
 for bam in "$@"; do
-    n=$(samtools view -c "$bam")
+    # composite runs with --primary_only
+    n=$(samtools view -c -F 0x900 "$bam")
     if [[ $n -eq 0 ]]; then
-        echo "WARNING: no reads in $bam, group left out" >&2
-    elif ! has_5mc "$bam"; then
-        echo "ERROR: no 5mC calls (MM tag C+m) in $bam" >&2
-        exit 1
-    else
-        bams+="${bams:+,}$(realpath "$bam")"
+        echo "WARNING: no primary alignments in $bam, group left out" >&2
+        continue
     fi
+    mm=$(first_mm "$bam")
+    if [[ -z "$mm" ]]; then
+        echo "WARNING: no read with MM tags in $bam, group left out" >&2
+        continue
+    fi
+    if ! grep -qP '(^|;)C\+[a-z]*m' <<< "$mm"; then
+        mods=$(grep -oP '(^|;)\K[A-Z][+-][^,;]+' <<< "$mm" | paste -sd ' ')
+        echo "ERROR: the first read with MM tags in $bam has no 5mC (C+m) entry" \
+            "(only: $mods); Methylartist would plot that modification instead" >&2
+        exit 1
+    fi
+    bams+="${bams:+,}$(realpath "$bam")"
 done
 if [[ -z "$bams" ]]; then
     echo "WARNING: no group has reads at the copies" >&2
