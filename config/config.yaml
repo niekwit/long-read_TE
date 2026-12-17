@@ -118,9 +118,10 @@ methylation:
     min_cov: 20 # calls per element in each condition
     alpha: 0.05
   # Methylartist plots (Cheetham et al. 2022), as in Gerdes et al. 2022 Fig. 4b/c
+  # They show the mCpG fraction: 5mC calls at reference CpGs (a CpG called
+  # 5hmC counts as not methylated, unlike with combine_5hmc above)
   methylartist:
     group_by: condition # one profile per condition (replicates pooled) or per sample
-    mod: m # modification to plot: m = 5mC, h = 5hmC
     # Composite profiles (Fig. 4b): methylation along the consensus of each
     # full-length copy of a TE family, one plot per family. Names as in the TE
     # library (genome: te_fasta), e.g. [L1MdTf_I, L1MdTf_II].

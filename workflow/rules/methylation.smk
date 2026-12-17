@@ -195,7 +195,7 @@ if METH_RUN:
             ma=MA,
         shell:
             "bash {params.script} {output} {wildcards.family:q} {input.bed} {input.fa} "
-            "{input.ref} {threads} {params.ma[mod]} {params.ma[min_consensus_fraction]} "
+            "{input.ref} {threads} {params.ma[min_consensus_fraction]} "
             "{params.ma[max_elements]} {params.ma[min_calls]} "
             "{params.ma[meanplot_cutoff]} {input.bams} > {log} 2>&1"
 
@@ -291,8 +291,7 @@ if METH_RUN:
                 if MA_REGIONS[w.region]["highlight"]
                 else ""
             ),
-            mod=MA["mod"],
         shell:
             "methylartist locus -b {params.bams} -i {params.interval} -r {input.ref} "
-            "-n CG -m {params.mod} {params.gtf} --bed {input.tes} {params.highlight} "
+            "-n CG -m m {params.gtf} --bed {input.tes} {params.highlight} "
             "--samplebox -o {output} > {log} 2>&1"

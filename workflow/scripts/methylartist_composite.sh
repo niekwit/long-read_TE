@@ -2,7 +2,9 @@
 # Methylartist composite plot of one TE family: methylation along the consensus
 # for each copy, and the mean per group (Gerdes et al. 2022, Fig. 4b).
 #   methylartist_composite.sh OUT.pdf FAMILY COPIES.bed CONSENSUS.fa GENOME.fa \
-#       THREADS MOD MIN_CONSENSUS_FRACTION MAX_ELEMENTS MIN_CALLS MEANPLOT_CUTOFF BAM...
+#       THREADS MIN_CONSENSUS_FRACTION MAX_ELEMENTS MIN_CALLS MEANPLOT_CUTOFF BAM...
+# Only 5mC calls at reference CpGs are plotted (--mod m --motif CG): the mCpG
+# fraction, where Methylartist counts a CpG called 5hmC as not methylated.
 # MEANPLOT_CUTOFF 0 = Methylartist's own (the median call count per copy).
 # If the family has no copy to plot, or methylartist finds too few calls
 # ("no successful alignments!"), a page saying so is written instead, so that
@@ -16,12 +18,11 @@ bed=$3
 fa=$4
 ref=$5
 threads=$6
-mod=$7
-fraction=$8
-maxelts=$9
-mincalls=${10}
-cutoff=${11}
-shift 11
+fraction=$7
+maxelts=$8
+mincalls=$9
+cutoff=${10}
+shift 10
 bams=$(
     IFS=,
     echo "$*"
@@ -49,15 +50,18 @@ if [[ ! -s "$bed" ]]; then
     exit 0
 fi
 
-opts=(-s "$bed" -t "$fa" -r "$ref" -b "$bams" --mod "$mod" -p "$threads"
-    -l "$fraction" --maxelts "$maxelts" --mincalls "$mincalls" --primary_only)
+opts=(-s "$bed" -t "$fa" -r "$ref" -b "$bams" --mod m --motif CG -p "$threads"
+    -l "$fraction" --maxelts "$maxelts" --mincalls "$mincalls" --primary_only
+    --meanplot_ylabel "mean mCpG fraction")
 if [[ "$cutoff" -gt 0 ]]; then
     opts+=(--meanplot_cutoff "$cutoff")
 fi
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-if methylartist composite "${opts[@]}" -o "$out" > "$log" 2>&1; then
+# methylartist has no option for the y-axis label of the per-copy panel
+if python "$(dirname "$0")/methylartist_ylabel.py" "$family mCpG fraction" \
+    composite "${opts[@]}" -o "$out" > "$log" 2>&1; then
     cat "$log"
     exit 0
 fi

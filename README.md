@@ -123,6 +123,7 @@ The reads are aligned to the same genome FASTA that LOCATE uses.
    - `families`: one composite plot per TE family (`composite_{family}.pdf`). Methylation along the consensus for each full-length copy, up to `max_elements` copies with at least `min_calls` calls each, and the mean per group. A copy is full-length if its RepeatMasker alignment covers at least `min_consensus_fraction` of the consensus (as in the [atac-seq workflow](https://github.com/niekwit/atac-seq)). This needs `genome: rmsk: build`; with a RepeatMasker BED, copy length / consensus length is used instead, and Methylartist still requires that fraction of the consensus to align. `results/methylation/methylartist/composite/{family}/copies.tsv` lists every copy with its covered fraction. A family with too few calls gets a page saying so instead of a plot.
    - `regions`: one locus plot per named region (`locus_{name}.pdf`), with the reads, the genes of `annotation: gtf`, the reference TE copies and the methylation per group. Give a region as `name: chrom:start-end`, or as `name: {interval: chrom:start-end, highlight: start-end}` to shade part of it.
    - `group_by: condition` pools the replicates of each condition, as in the paper; `group_by: sample` plots each sample.
+   - Both plots show the mCpG fraction: 5mC calls at reference CpGs. A CpG called 5hmC counts as not methylated here (Methylartist takes 1 − p(5mC) as unmethylated), unlike in the modkit summaries with `combine_5hmc: true`.
 
    ```yaml
    methylation:
