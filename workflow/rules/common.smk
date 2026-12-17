@@ -353,8 +353,7 @@ def targets():
         ]
         if DIFF_RUN:
             t.append("results/methylation/diff_methylated_TEs.tsv")
-        t += expand(
-            "results/plots/methylartist/composite_{family}.pdf", family=MA_FAMILIES
-        )
+        if MA_FAMILIES:
+            t.append("results/plots/methylartist/composite.pdf")
         t += expand("results/plots/methylartist/locus_{region}.pdf", region=MA_REGIONS)
     return t

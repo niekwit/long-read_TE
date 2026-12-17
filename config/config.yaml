@@ -122,15 +122,16 @@ methylation:
   # 5hmC counts as not methylated, unlike with combine_5hmc above)
   methylartist:
     group_by: condition # one profile per condition (replicates pooled) or per sample
-    # Composite profiles (Fig. 4b): methylation along the consensus of each
-    # full-length copy of a TE family, one plot per family. Names as in the TE
-    # library (genome: te_fasta), e.g. [L1MdTf_I, L1MdTf_II].
+    # Composite profiles (Fig. 4b), in one figure: a column per TE subfamily
+    # and a panel per group, with the mCpG profile of each full-length copy
+    # along the consensus and their mean. Names as in the TE library
+    # (genome: te_fasta), e.g. [L1MdTf_I, L1MdTf_II].
     families: []
     # Full-length copies: their RepeatMasker alignment covers at least this
     # fraction of the consensus (as in the atac-seq workflow); Methylartist also
     # requires this fraction of the consensus to align
     min_consensus_fraction: 0.9
-    max_elements: 100 # copies plotted per group (random sample)
+    max_elements: 100 # copies drawn per panel (random sample)
     min_calls: 100 # methylation calls a copy needs to be plotted
     meanplot_cutoff: 0 # calls per position for the mean profile; 0 = median calls per copy
     # Locus plots (Fig. 4c): reads, genes (annotation: gtf) and reference TEs

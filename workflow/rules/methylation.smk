@@ -168,6 +168,7 @@ if METH_RUN:
             "samtools index {output.bam}) > {log} 2>&1"
 
     rule methylartist_composite:
+        """Per-copy mCpG profiles of one TE subfamily (methylartist composite)."""
         input:
             bams=expand(
                 "results/methylation/methylartist/composite/{{family}}/bams/{group}.bam",
@@ -182,7 +183,7 @@ if METH_RUN:
             ref=GENOME_FA,
             fai=GENOME_FAI,
         output:
-            "results/plots/methylartist/composite_{family}.pdf",
+            "results/methylation/methylartist/composite/{family}/profiles.tsv.gz",
         log:
             "logs/methylation/methylartist_composite_{family}.log",
         wildcard_constraints:
@@ -194,10 +195,41 @@ if METH_RUN:
             script=f"{SCRIPTS}/methylartist_composite.sh",
             ma=MA,
         shell:
-            "bash {params.script} {output} {wildcards.family:q} {input.bed} {input.fa} "
-            "{input.ref} {threads} {params.ma[min_consensus_fraction]} "
-            "{params.ma[max_elements]} {params.ma[min_calls]} "
-            "{params.ma[meanplot_cutoff]} {input.bams} > {log} 2>&1"
+            "bash {params.script} {output} {input.bed} {input.fa} {input.ref} "
+            "{threads} {params.ma[min_consensus_fraction]} {params.ma[min_calls]} "
+            "{input.bams} > {log} 2>&1"
+
+    rule methylartist_composite_figure:
+        """
+        Composite profiles as in Gerdes et al. 2022 Fig. 4b: a column per TE
+        subfamily, a panel per group.
+        """
+        input:
+            profiles=expand(
+                "results/methylation/methylartist/composite/{family}/profiles.tsv.gz",
+                family=MA_FAMILIES,
+            ),
+            consensus=expand(
+                "results/methylation/methylartist/composite/{family}/consensus.fa",
+                family=MA_FAMILIES,
+            ),
+        output:
+            "results/plots/methylartist/composite.pdf",
+        log:
+            "logs/methylation/methylartist_composite_figure.log",
+        conda:
+            "../envs/python.yaml"
+        params:
+            script=f"{SCRIPTS}/methylartist_composite_figure.py",
+            families=MA_FAMILIES,
+            groups=list(MA_GROUPS),
+            ma=MA,
+        shell:
+            "python {params.script} --families {params.families:q} "
+            "--profiles {input.profiles} --consensus {input.consensus} "
+            "--groups {params.groups:q} --max-elements {params.ma[max_elements]} "
+            "--meanplot-cutoff {params.ma[meanplot_cutoff]} --out {output} "
+            "> {log} 2>&1"
 
     rule methylartist_locus_bam:
         """Reads of one group in one region."""
