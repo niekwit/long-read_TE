@@ -227,6 +227,7 @@ old/
 results/
 resources/
 logs/
+benchmarks/
 .test/results/
 .test/resources/
 .test/logs/
