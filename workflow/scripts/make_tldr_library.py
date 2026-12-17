@@ -12,7 +12,8 @@ the part before ':' as Family and the rest as Subfamily.
   TLDR splits each header at ':' into exactly two parts, so '%' and ':' in
   TE names are percent-encoded ('%25', '%3A'); tldr_calls.py decodes them.
 - With --tldr-fasta (a library already in TLDR format, such as TLDR's own
-  teref.mouse.fa), it is checked (exactly one ':' per header) and copied.
+  teref.mouse.fa), it is checked (exactly one ':' per header) and copied,
+  with '%' encoded the same way.
 """
 
 import argparse
@@ -68,6 +69,9 @@ def main():
                 f"{len(bad)} header(s) of {a.tldr_fasta} are not "
                 f"'Superfamily:Subfamily' (exactly one ':'), e.g. {bad[:5]}"
             )
+        records = [
+            (":".join(encode(x) for x in n.split(":")), seq) for n, seq in records
+        ]
     else:
         if not (a.te_fasta and a.te_class):
             sys.exit("give --tldr-fasta, or --te-fasta and --te-class")

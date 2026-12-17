@@ -145,15 +145,24 @@ def read_steller(path, te_class):
 
 def read_samples(path):
     """
-    A table with its sample column read verbatim: pandas would otherwise
-    turn sample names such as NA or NULL into missing values. TE names are
-    read as strings, so that e.g. family 101 matches "101" of another caller.
+    A table with its sample, chromosome and TE name columns read verbatim:
+    pandas would otherwise turn names such as NA or NULL into missing values,
+    and 101 into a number that does not match "101" of another caller. An
+    empty TE class becomes "unknown". Other columns are parsed as usual.
     """
-    names = ("chrom", "family", "primary_family", "te_class")
-    df = pd.read_csv(path, sep="\t", dtype=dict.fromkeys(names, str), low_memory=False)
-    df["sample"] = pd.read_csv(
-        path, sep="\t", usecols=["sample"], dtype=str, keep_default_na=False
-    )["sample"]
+    df = pd.read_csv(path, sep="\t", low_memory=False)
+    names = [
+        c
+        for c in ("sample", "chrom", "family", "primary_family", "te_class")
+        if c in df.columns
+    ]
+    verbatim = pd.read_csv(
+        path, sep="\t", usecols=names, dtype=str, keep_default_na=False
+    )
+    for c in names:
+        df[c] = verbatim[c]
+    if "te_class" in df:
+        df["te_class"] = df["te_class"].replace("", "unknown")
     return df
 
 

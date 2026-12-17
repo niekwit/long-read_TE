@@ -2,17 +2,18 @@
 # Install TLDR 1.2.2 (tag 1.2.2 = commit 26743ba) into this conda env.
 #
 # Snakemake copies this script to <env>.post-deploy.sh and runs it after
-# "source activate <env>", but that activation can fail silently: then a
-# pip outside the env (e.g. ~/.local/bin/pip) would install TLDR elsewhere,
-# or skip it as "already satisfied". So use the env's own python, found from
-# this script's path, and ignore user site-packages.
+# "source activate <env>". The install is bound to that env, found from this
+# script's path (CONDA_PREFIX only if that is not an env), and uses the env's
+# own python without user site-packages: a pip earlier on PATH (e.g.
+# ~/.local/bin/pip) would install TLDR elsewhere, or skip it as "already
+# satisfied".
 set -euo pipefail
-ENV=${CONDA_PREFIX:-}
-if [[ -z $ENV || ! -x $ENV/bin/exonerate ]]; then
-    ENV=$(cd "$(dirname "$0")" && pwd)/$(basename "$0" .post-deploy.sh)
+ENV=$(cd "$(dirname "$0")" && pwd)/$(basename "$0" .post-deploy.sh)
+if [[ ! -x $ENV/bin/python ]]; then
+    ENV=${CONDA_PREFIX:-}
 fi
-[[ -x $ENV/bin/python && -x $ENV/bin/exonerate ]] || {
-    echo "tldr.post-deploy.sh: cannot find the TLDR conda env ($ENV)" >&2
+[[ -n $ENV && -x $ENV/bin/python && -x $ENV/bin/exonerate ]] || {
+    echo "tldr.post-deploy.sh: cannot find the TLDR conda env (${ENV:-none})" >&2
     exit 1
 }
 # setup.py checks for minimap2, samtools, mafft and exonerate on PATH

@@ -86,13 +86,13 @@ rule tldr:
         # The env's tools first, and no user site-packages: a TLDR installed
         # with pip --user (~/.local/bin) can otherwise come first on PATH.
         "export PYTHONNOUSERSITE=1 PATH=${{CONDA_PREFIX:+$CONDA_PREFIX/bin:}}$PATH; "
-        "log=$(realpath -m {log}); ref=$(realpath {input.ref}); "
-        "te=$(realpath {input.te}); "
+        "log=$(realpath -m {log:q}); ref=$(realpath {input.ref:q}); "
+        "te=$(realpath {input.te:q}); "
         "cd results/tldr && "
-        "tldr -b {params.bams} -e $te -r $ref {params.known} -p {threads} "
+        'tldr -b {params.bams:q} -e "$te" -r "$ref" {params.known} -p {threads} '
         "-m {params.cfg[min_reads]} --embed_minreads {params.cfg[embed_min_reads]} "
         "--min_te_len {params.cfg[min_te_len]} --max_te_len {params.cfg[max_te_len]} "
-        "{params.cluster} {params.cfg[extra]} -o tldr > $log 2>&1"
+        '{params.cluster} {params.cfg[extra]} -o tldr > "$log" 2>&1'
 
 
 rule tldr_calls:
