@@ -29,8 +29,10 @@ header=$'chrom\tstart\tend\tstrand\tsample\tcoord\tmeth'
 # all records) and uses the only one there is, whatever --mod asks for. A group
 # is used only if that record has a 5mC (C+m) entry, so that another
 # modification is never plotted as mCpG.
+# cat reads on after the first match, so samtools is never cut off and a read
+# failure fails the job (pipefail) instead of looking like a BAM without tags.
 first_mm() {
-    grep -m 1 -oP '\tM[Mm]:Z:\K[^\t]*' < <(samtools view "$1") || true
+    samtools view "$1" | { grep -m 1 -oP '\tM[Mm]:Z:\K[^\t]*' || true; cat > /dev/null; }
 }
 
 bams=""
