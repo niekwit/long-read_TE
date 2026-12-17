@@ -59,3 +59,42 @@ rule summarise_insertions:
         "--top-families {params.top} --title {params.title:q} "
         "--out-class {output.by_class} --out-family {output.by_family} "
         "--out-specific {output.specific} --pdf {output.pdf} > {log} 2>&1"
+
+
+rule caller_consensus:
+    """Match each sample's LOCATE PASS calls with the second callers' calls."""
+    input:
+        calls="results/insertions/all_calls.tsv",
+        vcf=(
+            expand("results/steller/{sample}/{sample}.vcf", sample=SAMPLES)
+            if STELLER_RUN
+            else []
+        ),
+        tldr="results/tldr/calls.tsv" if TLDR_RUN else [],
+        te_class=TE_CLASS,
+    output:
+        calls="results/insertions/caller_consensus.tsv",
+        summary="results/insertions/caller_concordance.tsv",
+    log:
+        "logs/insertions/caller_consensus.log",
+    conda:
+        "../envs/python.yaml"
+    params:
+        script=f"{SCRIPTS}/caller_consensus.py",
+        samples=[f"{s}:{CSV.loc[s, 'condition']}" for s in SAMPLES],
+        steller=(
+            "--steller "
+            + " ".join(f"{s}:results/steller/{s}/{s}.vcf" for s in SAMPLES)
+            if STELLER_RUN
+            else ""
+        ),
+        tldr=lambda w, input: f"--tldr {input.tldr}" if input.tldr else "",
+        cfg=config["compare"],
+        sr=STELLER["sr"],
+        tldr_min_reads=TLDR["min_reads"],
+    shell:
+        "python {params.script} --locate {input.calls} --samples {params.samples} "
+        "{params.steller} {params.tldr} --te-class {input.te_class} "
+        "--max-dist {params.cfg[max_dist]} --match {params.cfg[match]} "
+        "--steller-sr {params.sr} --tldr-min-reads {params.tldr_min_reads} "
+        "--out-calls {output.calls} --out-summary {output.summary} > {log} 2>&1"

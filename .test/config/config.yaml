@@ -87,6 +87,32 @@ steller:
   style: {}
 
 # -----------------------------------------------------------------------------
+# Optional second caller: TLDR 1.2.2 (Ewing et al. 2020, Mol Cell 80:915,
+# doi:10.1016/j.molcel.2020.10.024), the caller of Gerdes et al. 2022. It runs
+# once on all BAMs together and builds each insertion as a consensus of its
+# reads (no assembly, no model); its Exonerate step aligns every read to every
+# TE consensus, so a large library (e.g. all of Dfam) is slow. Its calls are
+# matched with LOCATE's per sample using compare: max_dist and match.
+# -----------------------------------------------------------------------------
+tldr:
+  run: true
+  # TE library with TLDR headers (>Superfamily:Subfamily, e.g. TLDR's own
+  # ref/teref.mouse.fa; path or URL). "" = genome: te_fasta, with the class as
+  # superfamily
+  te_fasta: ""
+  min_reads: 1 # reads (all samples together) to form a cluster (-m) (low: the test reads are at 0.1x)
+  embed_min_reads: 1 # reads that contain the whole insertion (--embed_minreads)
+  min_te_len: 200 # bp (--min_te_len)
+  max_te_len: 10000 # bp (--max_te_len)
+  max_cluster_size: 0 # downsample larger clusters (--max_cluster_size); 0 = no limit
+  # calls used in the comparison with LOCATE: "pass" (TLDR Filter = PASS) or
+  # "gerdes2022" (that paper's call filters; see README)
+  keep: pass
+  threads: 2
+  mem_mb: 4000
+  extra: "" # other TLDR options
+
+# -----------------------------------------------------------------------------
 # Gene annotation of insertion sites and IGV slices
 # -----------------------------------------------------------------------------
 annotation:

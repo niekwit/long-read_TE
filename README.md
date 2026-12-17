@@ -21,7 +21,7 @@ LOCATE finds clusters of clipped and spanning reads at candidate insertion sites
 | Alignment QC | samtools stats / coverage | `results/qc/alignment_summary.tsv` |
 | QC report of all samples (NanoPlot and samtools stats) | MultiQC 1.35 | `results/qc/multiqc_report.html` |
 | TE insertion calling, assembly, annotation and genotyping | LOCATE 1.0.0 | `results/locate/{sample}/result.tsv`, `.vcf` |
-| Second caller (optional), matched with LOCATE per sample | sTELLeR (commit `248b95a`) | `results/steller/{sample}/{sample}.vcf`, `results/insertions/caller_consensus.tsv`, `caller_concordance.tsv` |
+| Second callers (optional), matched with LOCATE per sample | sTELLeR (commit `248b95a`) per sample; TLDR 1.2.2 on all samples together | `results/steller/{sample}/{sample}.vcf`, `results/tldr/tldr.table.txt`, `results/tldr/calls.tsv`, `results/insertions/caller_consensus.tsv`, `caller_concordance.tsv` |
 | Merge calls across samples; find sample-specific insertions | `merge_calls.py` (pysam) | `results/insertions/` |
 | Summaries: insertions per TE class and family, allele frequency, genotype, truncation, TSD and insertion length | `summarise_insertions.py` | `results/insertions/summary_*.tsv`, `results/plots/insertions.pdf` |
 | Genomic context (promoter, exon, intron, intergenic) and nearest gene | `annotate_sites.py` | `results/insertions/sites_annotated.tsv`, `results/plots/genomic_context.pdf` |
@@ -137,24 +137,39 @@ The reads are aligned to the same genome FASTA that LOCATE uses.
          L1_copy_chr11: chr11:5000000-5030000 # -> locus_L1_copy_chr11.pdf
    ```
 
-### 6. Second caller: sTELLeR (optional)
+### 6. Second callers: sTELLeR and TLDR (optional)
 
-`steller: run: true` also calls insertions with [sTELLeR](https://github.com/kristinebilgrav/sTELLeR) ([Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686)), on the same BAM and TE library. sTELLeR is fast and needs no trained models, so it is an independent check, especially for genomes without LOCATE models (mouse). It works differently from LOCATE:
-- it clusters split reads and inserted sequence in the alignment with DBSCAN;
-- it aligns the inserted sequence to the TE library with minimap2;
-- it does no assembly and uses no model;
-- it reports a TE family, position and genotype.
+Two other callers can be run on the same BAMs, as an independent check. This matters most for genomes without LOCATE models, such as mouse. Neither needs a trained model. Either one, or both, can be switched on.
 
-It needs **more than** `steller: sr` reads that match a TE (default 3, so at least 4). It therefore confirms germline and high-frequency insertions, not LOCATE's single-read (somatic) calls.
+| | LOCATE | sTELLeR | TLDR |
+|---|---|---|---|
+| Paper | [Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618) | [Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686) | [Ewing et al. 2020](https://doi.org/10.1016/j.molcel.2020.10.024) (used by [Gerdes et al. 2022](https://doi.org/10.1038/s41467-022-35180-x)) |
+| Samples | one at a time | one at a time | all together in one run |
+| Insertion sequence | local assembly (wtdbg2) | inserted read sequence, clustered with DBSCAN | consensus of the supporting reads (MAFFT) |
+| TE annotation | TE library | minimap2 to the TE library | Exonerate to the TE library |
+| Filtering | two machine-learning models | read counts | fixed thresholds; `Filter` column |
+| Reads needed | 1 (low-frequency model) | more than `steller: sr` (default 3) | `tldr: min_reads` (default 3) over all samples |
+| Genotype | yes, with allele frequency | yes | no; spanning reads without the insertion (`EmptyReads`) |
 
-The calls of each sample are matched one to one with that sample's LOCATE PASS calls, closest first. A pair must be within `compare: max_dist` bp and, with `compare: match`, of the same TE class or family.
+**sTELLeR** (`steller: run: true`) needs **more than** `steller: sr` reads that match a TE (default 3, so at least 4). It therefore confirms germline and high-frequency insertions, not LOCATE's single-read (somatic) calls. sTELLeR is not packaged; the workflow clones it at a fixed commit. Its `--style` (`ont`, `hifi`, `pb`) comes from the platform's minimap2 preset, or from `steller: style`.
+
+**TLDR** (`tldr: run: true`) runs once on the BAMs of all samples. Each call lists its supporting reads per sample, so evidence at a site is pooled across samples, as in Gerdes et al. 2022. TLDR only uses primary alignments (clipped or with an insertion in the CIGAR), so the alignment that LOCATE needs serves TLDR too. TLDR's README suggests `minimap2 -ax map-ont -L`. `-L` (long CIGARs in a `CG` tag) is only needed with SAMtools/HTSlib older than 1.7, which cannot store more than 65,535 CIGAR operations in BAM. `-Y` (needed by LOCATE) only affects supplementary alignments, which TLDR skips.
+- **TE library.** By default it is `genome: te_fasta`, renamed to TLDR's `Superfamily:Subfamily` headers with the TE class as superfamily (`LINE:L1HS`). `tldr: te_fasta` can give a TLDR library instead, such as `ref/teref.mouse.fa` from TLDR's repository. TLDR aligns every supporting read to every consensus with Exonerate, so large libraries (all of Dfam) make it slow. TLDR's small libraries hold only the active families.
+- **Known insertions.** With `compare: known_insertions`, TLDR also gets that BED (`-n`). Its `NonRef` column then names the known insertion.
+- **Calls used.** `tldr: keep: pass` uses calls with `Filter` = `PASS`. `gerdes2022` uses the call filters of that paper instead: Family not `NA`, `Remappable`, `UnmapCover` ≥ 0.5, `LengthIns` ≥ 100, `EndTE` − `StartTE` ≥ 100, a strand, and `SpanReads` ≥ 1 (the paper also used `-m 1`). The paper's truncation filters and its de novo rule are not applied.
+- **Version.** TLDR 1.2.2 (the paper's version) is pip-installed from its git tag. With strict channel priority, conda can install only MAFFT 7.525, not the 7.480 that TLDR's README recommends.
 
 | File | Content |
 |---|---|
-| `caller_consensus.tsv` | every call with `callers` = `both`, `locate` or `steller`, plus each caller's family, genotype, LOCATE frequency and support. Calls found by `both` are the high-confidence set |
-| `caller_concordance.tsv` | per sample and TE class: calls per caller, each counted under its own TE class; matched pairs of that class (`both`); matched pairs where the callers disagree on the class (`class_mismatch`, possible only with `compare: match: none` or `family`); unmatched calls; and the fraction of each caller's calls that were matched. `locate_multiread*` counts only LOCATE calls with more than `sr` supporting reads, the ones sTELLeR could detect. Samples without calls still get an `all` row |
+| `results/tldr/tldr.table.txt` | TLDR's table: all calls of all samples, with `SampleReads` and `EmptyReads` per sample |
+| `results/tldr/calls.tsv` | one row per call and sample with at least one supporting read: TE family and class, the sample's supporting and empty reads, TLDR's totals and filter, and `kept` (`tldr: keep`) |
 
-sTELLeR is not packaged; the workflow clones it at a fixed commit. Its `--style` (`ont`, `hifi`, `pb`) comes from the platform's minimap2 preset, or from `steller: style`.
+**Matching.** Each sample's LOCATE PASS calls are matched one to one with each second caller's calls, closest first. TLDR calls are those with `kept` = True and reads in that sample. Calls that the second callers find without LOCATE are then matched with each other. A pair must be within `compare: max_dist` bp and, with `compare: match`, of the same TE class or family.
+
+| File | Content |
+|---|---|
+| `caller_consensus.tsv` | one row per insertion: `callers` lists the callers that found it (`locate+steller+tldr`, `locate+tldr`, `steller`, …). It also gives each caller's family, class and support, LOCATE's frequency and genotype, TLDR's filter and UUID, and each second caller's distance to `pos`. Calls found by several callers are the high-confidence set |
+| `caller_concordance.tsv` | per sample, second caller (`caller`) and TE class: calls of LOCATE and of that caller (`other`), each counted under its own TE class. Also matched pairs of that class (`both`) and matched pairs where the callers disagree on the class (`class_mismatch`, possible only with `compare: match: none` or `family`). Then unmatched calls (`locate_only`, `other_only`) and the fraction of each caller's calls that were matched. `locate_multiread*` counts only LOCATE calls with at least as many reads as the second caller needs: more than `steller: sr`, or `tldr: min_reads`. For TLDR this is a lower bound, because TLDR also counts the reads of other samples. Samples without calls still get an `all` row |
 
 ### 7. Run
 
@@ -194,6 +209,7 @@ GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs
 
 - LOCATE ([Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618)), with wtdbg2 and AutoGluon;
 - sTELLeR ([Bilgrav Saether & Eisfeldt 2024](https://doi.org/10.1093/bioinformatics/btae686)), optional;
+- TLDR ([Ewing et al. 2020](https://doi.org/10.1016/j.molcel.2020.10.024)), with MAFFT ([Katoh & Standley 2013](https://doi.org/10.1093/molbev/mst010)) and Exonerate ([Slater & Birney 2005](https://doi.org/10.1186/1471-2105-6-31)), optional;
 - minimap2 ([Li 2018](https://doi.org/10.1093/bioinformatics/bty191));
 - SAMtools / HTSlib ([Danecek et al. 2021](https://doi.org/10.1093/gigascience/giab008));
 - NanoPlot and NanoComp ([De Coster & Rademakers 2023](https://doi.org/10.1093/bioinformatics/btad311));

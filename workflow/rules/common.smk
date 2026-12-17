@@ -78,6 +78,24 @@ if config["annotation"]["run"]:
     STAGED["genes.gtf"] = config["annotation"]["gtf"]
 if config["compare"].get("known_insertions"):
     STAGED["known_insertions.bed"] = config["compare"]["known_insertions"]
+# --- optional second caller: TLDR (its own TE library, if given) -------------
+TLDR = {
+    "run": False,
+    "te_fasta": "",
+    "min_reads": 3,
+    "embed_min_reads": 1,
+    "min_te_len": 200,
+    "max_te_len": 10000,
+    "max_cluster_size": 0,
+    "keep": "pass",
+    "threads": 16,
+    "mem_mb": 64000,
+    "extra": "",
+    **(config.get("tldr") or {}),
+}
+TLDR_RUN = bool(TLDR["run"])
+if TLDR_RUN and str(TLDR["te_fasta"]).strip():
+    STAGED["tldr_te_source.fa"] = str(TLDR["te_fasta"]).strip()
 
 GENOME_FA = "resources/genome/genome.fa"
 GENOME_FAI = f"{GENOME_FA}.fai"
@@ -168,6 +186,9 @@ if STELLER_RUN:
                 f"set steller: style: {{{_p}: ont|hifi|pb}}"
             )
         STELLER_STYLE[_p] = _style
+
+
+SECOND_CALLERS = (["steller"] if STELLER_RUN else []) + (["tldr"] if TLDR_RUN else [])
 
 
 def _expand_source(token, sample):
@@ -334,7 +355,9 @@ def targets():
         "results/insertions/summary_by_class.tsv",
         "results/plots/insertions.pdf",
     ]
-    if STELLER_RUN:
+    if TLDR_RUN:
+        t.append("results/tldr/calls.tsv")
+    if SECOND_CALLERS:
         t += [
             "results/insertions/caller_consensus.tsv",
             "results/insertions/caller_concordance.tsv",

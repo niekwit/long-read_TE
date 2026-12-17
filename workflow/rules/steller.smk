@@ -52,31 +52,3 @@ rule steller:
         "--sr {params.cfg[sr]} --maxreads {params.cfg[max_reads]} "
         "--mq {params.cfg[mapq]} -o {wildcards.sample} > $log 2>&1 && "
         "mv {wildcards.sample}_repeats.vcf {wildcards.sample}.vcf"
-
-
-rule caller_consensus:
-    """Match each sample's LOCATE PASS calls with its sTELLeR calls."""
-    input:
-        calls="results/insertions/all_calls.tsv",
-        vcf=expand("results/steller/{sample}/{sample}.vcf", sample=SAMPLES),
-        te_class=TE_CLASS,
-    output:
-        calls="results/insertions/caller_consensus.tsv",
-        summary="results/insertions/caller_concordance.tsv",
-    log:
-        "logs/insertions/caller_consensus.log",
-    conda:
-        "../envs/python.yaml"
-    params:
-        script=f"{SCRIPTS}/caller_consensus.py",
-        steller=" ".join(
-            f"{s}:{CSV.loc[s, 'condition']}:results/steller/{s}/{s}.vcf"
-            for s in SAMPLES
-        ),
-        cfg=config["compare"],
-        sr=STELLER["sr"],
-    shell:
-        "python {params.script} --locate {input.calls} --steller {params.steller} "
-        "--te-class {input.te_class} --max-dist {params.cfg[max_dist]} "
-        "--match {params.cfg[match]} --steller-sr {params.sr} "
-        "--out-calls {output.calls} --out-summary {output.summary} > {log} 2>&1"
