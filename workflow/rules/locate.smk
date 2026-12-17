@@ -17,6 +17,8 @@ rule locate:
         vcf="results/locate/{sample}/result.vcf",
     log:
         "logs/locate/{sample}.log",
+    benchmark:
+        "benchmarks/locate/{sample}.tsv"
     conda:
         "../envs/locate.yaml"
     threads: config["locate"]["threads"]

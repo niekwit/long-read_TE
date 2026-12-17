@@ -13,6 +13,8 @@ rule align:
         bai="results/align/{sample}.bam.bai",
     log:
         "logs/align/{sample}.log",
+    benchmark:
+        "benchmarks/align/{sample}.tsv"
     conda:
         "../envs/align.yaml"
     threads: config["align"]["threads"]

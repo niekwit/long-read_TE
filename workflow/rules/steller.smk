@@ -33,6 +33,8 @@ rule steller:
         vcf="results/steller/{sample}/{sample}.vcf",
     log:
         "logs/steller/{sample}.log",
+    benchmark:
+        "benchmarks/steller/{sample}.tsv"
     conda:
         "../envs/steller.yaml"
     threads: 3  # minimap2's default; sTELLeR itself is single-threaded

@@ -110,6 +110,8 @@ if GENOME.get("rmsk") == "build":
             out="resources/genome/repeatmasker/genome.fa.out",
         log:
             "logs/resources/repeatmasker.log",
+        benchmark:
+            "benchmarks/resources/repeatmasker.tsv"
         conda:
             "../envs/repeatmasker.yaml"
         threads: 32

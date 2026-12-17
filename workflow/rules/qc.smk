@@ -15,11 +15,14 @@ rule nanoplot:
         data="results/qc/nanoplot/{sample}/{sample}_NanoPlot-data.pickle",
     log:
         "logs/qc/nanoplot_{sample}.log",
+    benchmark:
+        "benchmarks/qc/nanoplot/{sample}.tsv"
     conda:
         "../envs/nanoqc.yaml"
     threads: 2
     resources:
-        mem_mb=8000,
+        # NanoPlot holds every read's length and quality in memory
+        mem_mb=16000,
     params:
         outdir=lambda w, output: os.path.dirname(output.report),
         script=f"{SCRIPTS}/nanoplot_reads.sh",
@@ -40,6 +43,8 @@ rule nanocomp:
         stats="results/qc/nanocomp/NanoStats.txt",
     log:
         "logs/qc/nanocomp.log",
+    benchmark:
+        "benchmarks/qc/nanocomp.tsv"
     conda:
         "../envs/nanoqc.yaml"
     threads: 2
