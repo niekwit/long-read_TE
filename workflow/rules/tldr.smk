@@ -72,7 +72,11 @@ rule tldr:
     resources:
         mem_mb=TLDR["mem_mb"],
     params:
-        bams=lambda w, input: ",".join(os.path.abspath(b) for b in input.bams),
+        # relative to results/tldr: TLDR splits -b at commas, so a comma in an
+        # absolute path (the working directory) would break the list
+        bams=lambda w, input: ",".join(
+            os.path.relpath(b, "results/tldr") for b in input.bams
+        ),
         known=lambda w, input: (
             f"-n {shlex.quote(os.path.abspath(input.known))}" if input.known else ""
         ),
@@ -83,13 +87,15 @@ rule tldr:
         ),
         cfg=TLDR,
     shell:
-        # The env's tools first, and no user site-packages: a TLDR installed
-        # with pip --user (~/.local/bin) can otherwise come first on PATH.
-        "export PYTHONNOUSERSITE=1 PATH=${{CONDA_PREFIX:+$CONDA_PREFIX/bin:}}$PATH; "
+        # The env's own tldr (no other one found on PATH, e.g. a pip --user
+        # install in ~/.local/bin), its tools first and no user site-packages.
+        'tldr="${{CONDA_PREFIX:-}}/bin/tldr"; [ -x "$tldr" ] || '
+        "{{ echo 'tldr is not installed in the conda env' >&2; exit 1; }}; "
+        'export PYTHONNOUSERSITE=1 PATH="$CONDA_PREFIX/bin:$PATH"; '
         "log=$(realpath -m {log:q}); ref=$(realpath {input.ref:q}); "
         "te=$(realpath {input.te:q}); "
         "cd results/tldr && "
-        'tldr -b {params.bams:q} -e "$te" -r "$ref" {params.known} -p {threads} '
+        '"$tldr" -b {params.bams:q} -e "$te" -r "$ref" {params.known} -p {threads} '
         "-m {params.cfg[min_reads]} --embed_minreads {params.cfg[embed_min_reads]} "
         "--min_te_len {params.cfg[min_te_len]} --max_te_len {params.cfg[max_te_len]} "
         '{params.cluster} {params.cfg[extra]} -o tldr > "$log" 2>&1'
