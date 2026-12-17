@@ -117,6 +117,25 @@ methylation:
     condition_b: ""
     min_cov: 20 # calls per element in each condition
     alpha: 0.05
+  # Methylartist plots (Cheetham et al. 2022), as in Gerdes et al. 2022 Fig. 4b/c
+  methylartist:
+    group_by: condition # one profile per condition (replicates pooled) or per sample
+    mod: m # modification to plot: m = 5mC, h = 5hmC
+    # Composite profiles (Fig. 4b): methylation along the consensus of each
+    # full-length copy of a TE family, one plot per family. Names as in the TE
+    # library (genome: te_fasta), e.g. [L1MdTf_I, L1MdTf_II].
+    families: []
+    # Full-length copies: their RepeatMasker alignment covers at least this
+    # fraction of the consensus (as in the atac-seq workflow); Methylartist also
+    # requires this fraction of the consensus to align
+    min_consensus_fraction: 0.9
+    max_elements: 100 # copies plotted per group (random sample)
+    min_calls: 100 # methylation calls a copy needs to be plotted
+    meanplot_cutoff: 0 # calls per position for the mean profile; 0 = median calls per copy
+    # Locus plots (Fig. 4c): reads, genes (annotation: gtf) and reference TEs
+    # of a region. name: chrom:start-end, or name: {interval: chrom:start-end,
+    # highlight: start-end} to shade part of it (e.g. an L1 5'UTR).
+    regions: {}
 
 # -----------------------------------------------------------------------------
 # Plots

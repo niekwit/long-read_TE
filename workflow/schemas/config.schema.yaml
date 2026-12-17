@@ -96,6 +96,31 @@ properties:
           min_cov: { type: integer, minimum: 1, default: 20 }
           alpha: { type: number, default: 0.05 }
         default: {}
+      methylartist:
+        type: object
+        properties:
+          group_by:
+            { type: string, enum: [condition, sample], default: condition }
+          mod: { type: string, default: m }
+          families: { type: array, items: { type: string }, default: [] }
+          min_consensus_fraction:
+            { type: number, exclusiveMinimum: 0, maximum: 1, default: 0.9 }
+          max_elements: { type: integer, minimum: 1, default: 100 }
+          min_calls: { type: integer, minimum: 1, default: 100 }
+          meanplot_cutoff: { type: integer, minimum: 0, default: 0 }
+          regions:
+            type: object
+            additionalProperties:
+              oneOf:
+                - { type: string }
+                - type: object
+                  properties:
+                    interval: { type: string }
+                    highlight: { type: string }
+                  required: [interval]
+                  additionalProperties: false
+            default: {}
+        default: {}
     required: [run]
   plots:
     type: object

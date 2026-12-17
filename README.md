@@ -27,6 +27,7 @@ LOCATE finds clusters of clipped and spanning reads at candidate insertion sites
 | Genomic context (promoter, exon, intron, intergenic) and nearest gene | `annotate_sites.py` | `results/insertions/sites_annotated.tsv`, `results/plots/genomic_context.pdf` |
 | IGV slices around sample-specific insertions | pysam | `results/igv/` |
 | CpG methylation (optional): reference TE families, insertion flanks, differentially methylated TE copies | modkit 0.5.0, bedtools 2.31.1 | `results/methylation/`, `results/plots/methylation.pdf` |
+| Methylation plots (optional): composite profiles of TE families and locus plots of regions | Methylartist 1.6.0 | `results/plots/methylartist/` |
 
 ### Insertion tables
 
@@ -118,6 +119,18 @@ The reads are aligned to the same genome FASTA that LOCATE uses.
 3. Methylation is summed over all reference copies of each TE family (RepeatMasker BED) and each TE class, and genome-wide.
 4. Flank profiles: methylation in `bin`-bp bins up to `flank` bp around each insertion site, oriented by the TE strand. Each sample contributes to "with" (PASS call at the site) or "without" (no call), so the same loci can be compared with and without the insertion.
 5. With `diff: run: true`, a per-copy test finds reference TE copies that are differentially methylated between `condition_a` and `condition_b`. It uses Fisher's exact test on methylated/unmethylated calls pooled per condition, with Bonferroni correction.
+6. Methylartist plots, as in Fig. 4b and 4c of [Gerdes et al. 2022](https://doi.org/10.1038/s41467-022-35180-x), set under `methylation: methylartist:`:
+   - `families`: one composite plot per TE family (`composite_{family}.pdf`). Methylation along the consensus for each full-length copy, up to `max_elements` copies with at least `min_calls` calls each, and the mean per group. A copy is full-length if its RepeatMasker alignment covers at least `min_consensus_fraction` of the consensus (as in the [atac-seq workflow](https://github.com/niekwit/atac-seq)). This needs `genome: rmsk: build`; with a RepeatMasker BED, copy length / consensus length is used instead, and Methylartist still requires that fraction of the consensus to align. `results/methylation/methylartist/composite/{family}/copies.tsv` lists every copy with its covered fraction. A family with too few calls gets a page saying so instead of a plot.
+   - `regions`: one locus plot per named region (`locus_{name}.pdf`), with the reads, the genes of `annotation: gtf`, the reference TE copies and the methylation per group. Give a region as `name: chrom:start-end`, or as `name: {interval: chrom:start-end, highlight: start-end}` to shade part of it.
+   - `group_by: condition` pools the replicates of each condition, as in the paper; `group_by: sample` plots each sample.
+
+   ```yaml
+   methylation:
+     methylartist:
+       families: [L1MdTf_I, L1MdTf_II]
+       regions:
+         my_locus: chr4:1000000-1020000
+   ```
 
 ### 6. Second caller: sTELLeR (optional)
 
@@ -183,5 +196,6 @@ GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs
 - seqtk;
 - RepeatMasker;
 - modkit (Oxford Nanopore Technologies);
+- Methylartist ([Cheetham et al. 2022](https://doi.org/10.1093/bioinformatics/btac292));
 - bedtools ([Quinlan & Hall 2010](https://doi.org/10.1093/bioinformatics/btq033));
 - pysam, pandas, SciPy, statsmodels, matplotlib, seaborn.

@@ -254,6 +254,46 @@ if DIFF_RUN:
                 f"methylation: diff: {key} '{cond}' has no methylation sample"
             )
 
+# --- Methylartist plots: composite profiles per TE family, locus plots -------
+MA = METH["methylartist"]
+MA_FAMILIES = list(dict.fromkeys(MA["families"])) if METH_RUN else []
+_INTERVAL = re.compile(r"^([^:\s]+):([\d,]+)-([\d,]+)$")
+_SPAN = re.compile(r"^(?:[^:\s]+:)?([\d,]+)-([\d,]+)$")
+MA_REGIONS = {}  # name -> {"interval": chrom:start-end, "highlight": start-end or ""}
+for _name, _r in (MA["regions"] if METH_RUN else {}).items():
+    _name = str(_name)
+    if not re.match(r"^[A-Za-z0-9_.-]+$", _name):
+        raise ValueError(
+            f"methylation: methylartist: regions: name '{_name}' may only contain "
+            "letters, digits, '_', '.' and '-' (it is used in file names)"
+        )
+    _r = _r if isinstance(_r, dict) else {"interval": _r}
+    _m = _INTERVAL.match(str(_r.get("interval", "")).strip())
+    if not _m or int(_m[2].replace(",", "")) >= int(_m[3].replace(",", "")):
+        raise ValueError(
+            f"methylation: methylartist: regions: {_name}: '{_r.get('interval')}' is "
+            "not chrom:start-end"
+        )
+    _hl = str(_r.get("highlight") or "").strip()
+    _h = _SPAN.match(_hl)
+    if _hl and not _h:
+        raise ValueError(
+            f"methylation: methylartist: regions: {_name}: highlight '{_hl}' is not "
+            "start-end"
+        )
+    MA_REGIONS[_name] = {
+        "interval": f"{_m[1]}:{_m[2].replace(',', '')}-{_m[3].replace(',', '')}",
+        "highlight": (
+            f"{_h[1].replace(',', '')}-{_h[2].replace(',', '')}" if _hl else ""
+        ),
+    }
+# Methylartist plots one profile per BAM: pool the replicates of each condition
+# (as Gerdes et al. 2022 did) or keep the samples apart
+MA_GROUPS = {}
+for _s in METH_SAMPLES:
+    _g = CSV.loc[_s, "condition"] if MA["group_by"] == "condition" else _s
+    MA_GROUPS.setdefault(_g, []).append(_s)
+
 
 def keep_mod_tags(sample):
     return sample in METH_SAMPLES
@@ -313,4 +353,8 @@ def targets():
         ]
         if DIFF_RUN:
             t.append("results/methylation/diff_methylated_TEs.tsv")
+        t += expand(
+            "results/plots/methylartist/composite_{family}.pdf", family=MA_FAMILIES
+        )
+        t += expand("results/plots/methylartist/locus_{region}.pdf", region=MA_REGIONS)
     return t
