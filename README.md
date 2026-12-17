@@ -149,13 +149,22 @@ snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs \
 
 ## Testing
 
-`.test/` holds a configuration for the dm6 test BAM shipped with LOCATE: simulated ONT reads at about 0.1× coverage, made into two samples (one given as BAM, one as a FASTQ of two thirds of the reads):
+`.test/` holds a configuration for the dm6 test BAM shipped with LOCATE: simulated ONT reads at about 0.1× coverage, made into three samples:
+
+| Sample | Condition | Input | Reads |
+|---|---|---|---|
+| `sampleA` | control | aligned BAM with 5mC/5hmC tags | all |
+| `sampleB` | treated | FASTQ | two thirds |
+| `sampleC` | treated | unaligned BAM with 5mC/5hmC tags | another two thirds |
+
+The simulated reads have no methylation calls, so `get_test_data.sh` adds made-up ones (`add_mod_tags.py`): MM/ML tags as a Dorado `5mCG_5hmCG` model writes them, with 75% of CpGs 5mC and 5% 5hmC. In `sampleC` only 25% of CpGs on chr2L are 5mC, so the differential test (control vs treated) should find TE copies on chr2L only. The calls are random; they only exercise the methylation rules.
+
 
 ```bash
 mkdir -p /path/to/test/config && cd /path/to/test
 ln -s /path/to/long-read_TE/workflow workflow
 cp /path/to/long-read_TE/.test/config/* config/
-bash /path/to/long-read_TE/.test/get_test_data.sh   # needs samtools
+bash /path/to/long-read_TE/.test/get_test_data.sh   # needs samtools and python3
 snakemake --sdm conda --conda-prefix /path/outside/dropbox/conda_envs --cores 8
 ```
 

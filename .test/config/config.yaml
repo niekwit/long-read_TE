@@ -101,20 +101,21 @@ annotation:
 # models or PacBio HiFi 5mC calls)
 # -----------------------------------------------------------------------------
 methylation:
-  run: false
+  # sampleA and sampleC carry made-up 5mC/5hmC calls (see get_test_data.sh)
+  run: true
   threads: 4
   combine_5hmc: true # count 5hmC as methylated (modkit --combine-mods)
   pileup_extra: ""
-  min_cov: 5 # reads per CpG for flank profiles
+  min_cov: 1 # reads per CpG for flank profiles; test data are ~0.1x
   flank: 5000 # bp each side of insertion sites for flank profiles
   bin: 500 # bp bins of the flank profiles
   top_families: 30 # TE families shown in the heatmap (most CpGs first)
   # Differentially methylated reference TE elements (Fisher's exact test on
   # pooled methylated/unmethylated calls, Bonferroni)
   diff:
-    run: false
-    condition_a: ""
-    condition_b: ""
+    run: true
+    condition_a: control
+    condition_b: treated
     min_cov: 20 # calls per element in each condition
     alpha: 0.05
 
