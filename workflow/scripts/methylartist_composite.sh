@@ -26,17 +26,19 @@ shift 7
 header=$'chrom\tstart\tend\tstrand\tsample\tcoord\tmeth'
 # Methylartist plots the only modification in a BAM whatever --mod asks for, so
 # a BAM without 5mC calls must fail rather than be plotted as mCpG.
+# Searches primary alignments until the first C+m tag (the whole BAM if none).
 has_5mc() {
     (set +o pipefail
-    samtools view "$1" | head -n 1000 | grep -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
+    samtools view -F 0x900 "$1" | grep -m 1 -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
 }
 
 bams=""
 for bam in "$@"; do
-    if [[ $(samtools view -c "$bam") -eq 0 ]]; then
+    n=$(samtools view -c "$bam")
+    if [[ $n -eq 0 ]]; then
         echo "WARNING: no reads in $bam, group left out" >&2
     elif ! has_5mc "$bam"; then
-        echo "ERROR: no 5mC calls (MM tag C+m) in the first reads of $bam" >&2
+        echo "ERROR: no 5mC calls (MM tag C+m) in $bam" >&2
         exit 1
     else
         bams+="${bams:+,}$(realpath "$bam")"
@@ -65,7 +67,8 @@ status=0
 cat "$tmp/log"
 
 table=$(find "$tmp" -name '*.composite.table.tsv' | head -n 1)
-if [[ -n "$table" ]]; then
+# methylartist logs this line once the table is completely written
+if [[ -n "$table" ]] && grep -q "wrote per-site table to" "$tmp/log"; then
     # a group without usable copies can make methylartist fail after writing
     # the table; the figure shows that group as empty
     if [[ $status -ne 0 ]]; then

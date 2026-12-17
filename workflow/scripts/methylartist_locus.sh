@@ -16,17 +16,19 @@ shift 6
 
 # Methylartist plots the only modification in a BAM whatever --mod asks for, so
 # a BAM without 5mC calls must fail rather than be plotted as mCpG.
+# Searches primary alignments until the first C+m tag (the whole BAM if none).
 has_5mc() {
     (set +o pipefail
-    samtools view "$1" | head -n 1000 | grep -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
+    samtools view -F 0x900 "$1" | grep -m 1 -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
 }
 
 bams=""
 for bam in "$@"; do
-    if [[ $(samtools view -c "$bam") -eq 0 ]]; then
+    n=$(samtools view -c "$bam")
+    if [[ $n -eq 0 ]]; then
         echo "WARNING: no reads in $bam, group left out" >&2
     elif ! has_5mc "$bam"; then
-        echo "ERROR: no 5mC calls (MM tag C+m) in the first reads of $bam" >&2
+        echo "ERROR: no 5mC calls (MM tag C+m) in $bam" >&2
         exit 1
     else
         bams+="${bams:+,}$bam"

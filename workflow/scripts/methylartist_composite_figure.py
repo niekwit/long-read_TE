@@ -82,7 +82,9 @@ def main():
         df = read_profiles(prof)
         # copies per subfamily that made it into the profiles (for a group of
         # subfamilies, copies that do not align to the consensus drop out)
-        copies = pd.read_csv(cop, sep="\t", dtype={"chrom": str})
+        # explicit bool: a header-only table would otherwise give an object
+        # column, which selects columns instead of rows
+        copies = pd.read_csv(cop, sep="\t", dtype={"chrom": str, "plotted": bool})
         copies = copies[copies["plotted"]]
         used = df[COPY].drop_duplicates().merge(copies, on=COPY)
         for sub, n in copies.groupby("subfamily").size().items():
