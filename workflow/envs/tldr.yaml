@@ -1,0 +1,25 @@
+# TLDR 1.2.2 (the version Gerdes et al. 2022 used) is not on bioconda (the
+# conda-forge "tldr" package is an unrelated man-page client). tldr.post-deploy.sh
+# pip-installs it from its git tag; its setup.py checks for minimap2, samtools,
+# mafft and exonerate on PATH. Versions follow TLDR's own tldr.yml of that time.
+# TLDR's README recommends MAFFT 7.480 ("other versions may give different
+# results"), but with strict channel priority only conda-forge's 7.525/7.526
+# can be installed (bioconda's 7.480 is shadowed).
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.10
+  - pip
+  - git
+  - cython<3
+  - numpy=1.22
+  - scipy=1.8
+  - scikit-learn=1.0.2
+  - pysam=0.19
+  - bx-python=0.8.13
+  - minimap2=2.24
+  - samtools=1.15
+  - mafft=7.525
+  - exonerate=2.4.0
