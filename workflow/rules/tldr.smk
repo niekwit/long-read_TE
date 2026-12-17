@@ -27,7 +27,10 @@ rule tldr_te_library:
 
 
 rule tldr_known_insertions:
-    """TLDR's -n needs a sorted, bgzipped and tabix-indexed BED."""
+    """
+    TLDR's -n needs a sorted, bgzipped and tabix-indexed BED. The staged BED
+    has no header lines (stage_file.py), and may be empty.
+    """
     input:
         KNOWN_BED or [],
     output:
@@ -38,8 +41,8 @@ rule tldr_known_insertions:
     conda:
         "../envs/tldr.yaml"
     shell:
-        "(grep -v -E '^(#|track|browser)' {input} | sort -k1,1 -k2,2n "
-        "| bgzip > {output.bed} && tabix -p bed {output.bed}) > {log} 2>&1"
+        "(sort -k1,1 -k2,2n {input} | bgzip > {output.bed} && "
+        "tabix -p bed {output.bed}) > {log} 2>&1"
 
 
 rule tldr:
@@ -56,6 +59,7 @@ rule tldr:
         fai=GENOME_FAI,
         te="resources/genome/tldr_te.fa",
         known="results/tldr/known_insertions.bed.gz" if KNOWN_BED else [],
+        known_tbi="results/tldr/known_insertions.bed.gz.tbi" if KNOWN_BED else [],
     output:
         table="results/tldr/tldr.table.txt",
     log:

@@ -143,8 +143,22 @@ def read_steller(path, te_class):
     return pd.DataFrame(rows, columns=cols)
 
 
+def read_samples(path):
+    """
+    A table with its sample column read verbatim: pandas would otherwise
+    turn sample names such as NA or NULL into missing values. TE names are
+    read as strings, so that e.g. family 101 matches "101" of another caller.
+    """
+    names = ("chrom", "family", "primary_family", "te_class")
+    df = pd.read_csv(path, sep="\t", dtype=dict.fromkeys(names, str), low_memory=False)
+    df["sample"] = pd.read_csv(
+        path, sep="\t", usecols=["sample"], dtype=str, keep_default_na=False
+    )["sample"]
+    return df
+
+
 def read_tldr(path):
-    df = pd.read_csv(path, sep="\t", dtype={"sample": str, "chrom": str})
+    df = read_samples(path)
     df = df[df["kept"].astype(str).str.lower() == "true"].copy()
     df["pos"] = df["start"]
     df["support"] = df["sample_reads"]
@@ -329,8 +343,7 @@ def main():
             if len(f) >= 2:
                 te_class[f[0]] = f[1]
 
-    # sample names like "101" must stay strings to match the command line
-    all_loc = pd.read_csv(a.locate, sep="\t", dtype={"chrom": str, "sample": str})
+    all_loc = read_samples(a.locate)
     all_loc = all_loc[all_loc["passed"].astype(str).str.lower() == "true"]
     steller_vcf = dict(t.split(":", 1) for t in a.steller)
     all_tldr = read_tldr(a.tldr) if a.tldr else None

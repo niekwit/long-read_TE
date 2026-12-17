@@ -85,6 +85,11 @@ def parse_counts(value):
     return out
 
 
+def decode(name):
+    """Undo make_tldr_library.encode: '%3A' -> ':', '%25' -> '%'."""
+    return str(name).replace("%3A", ":").replace("%25", "%")
+
+
 def te_class(subfam, fam, classes):
     cls = classes.get(subfam) or PREFIX_CLASS.get(str(fam).upper(), "unknown")
     return LOCATE_CLASS_LABEL.get(cls.upper(), cls)
@@ -128,6 +133,8 @@ def main():
 
     # keep_default_na=False: TLDR writes the literal "NA" (Family, TSD, NonRef)
     df = pd.read_csv(a.table, sep="\t", dtype=str, keep_default_na=False)
+    df["Family"] = df["Family"].map(decode)
+    df["Subfamily"] = df["Subfamily"].map(decode)
     df["_kept"] = keep_mask(df, a.keep)
     print(f"{len(df)} TLDR calls, {int(df['_kept'].sum())} kept ({a.keep})")
 
