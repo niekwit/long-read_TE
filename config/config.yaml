@@ -117,6 +117,29 @@ methylation:
     condition_b: ""
     min_cov: 20 # calls per element in each condition
     alpha: 0.05
+  # Methylartist plots (Cheetham et al. 2022), as in Gerdes et al. 2022 Fig. 4b/c
+  # They show the mCpG fraction: 5mC calls at reference CpGs (a CpG called
+  # 5hmC counts as not methylated, unlike with combine_5hmc above)
+  methylartist:
+    group_by: condition # one profile per condition (replicates pooled) or per sample
+    # Composite profiles (Fig. 4b), in one figure: a column per entry and a
+    # panel per group, with the mCpG profiles of full-length copies along the
+    # consensus and their mean. An entry is a subfamily as named in the TE
+    # library (genome: te_fasta), e.g. L1MdTf_I, or a prefix that pools the
+    # subfamilies named <prefix>_*, e.g. L1MdTf (= L1MdTf_I + L1MdTf_II), aligned
+    # to the consensus of the subfamily with the most full-length copies.
+    families: []
+    # Full-length copies: their RepeatMasker alignment covers at least this
+    # fraction of the consensus (as in the atac-seq workflow); Methylartist also
+    # requires this fraction of the consensus to align
+    min_consensus_fraction: 0.9
+    max_elements: 100 # copies drawn per panel (random sample)
+    min_calls: 100 # methylation calls a copy needs to be plotted
+    meanplot_cutoff: 0 # copies per position for the mean profile; 0 = Methylartist's rule (median positions per copy, see README)
+    # Locus plots (Fig. 4c): reads, genes (annotation: gtf) and reference TEs
+    # of a region. name: chrom:start-end, or name: {interval: chrom:start-end,
+    # highlight: start-end} to shade part of it (e.g. an L1 5'UTR).
+    regions: {}
 
 # -----------------------------------------------------------------------------
 # Plots

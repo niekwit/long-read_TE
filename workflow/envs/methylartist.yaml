@@ -1,0 +1,11 @@
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - methylartist=1.6.0
+  # methylartist composite calls skbio.alignment.local_pairwise_align_ssw,
+  # which scikit-bio 0.6 removed
+  - scikit-bio=0.5.9
+  - samtools=1.21
+  - htslib=1.21
