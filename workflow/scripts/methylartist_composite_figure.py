@@ -28,9 +28,11 @@ import pandas as pd  # noqa: E402
 COPY = ["chrom", "start", "end", "strand"]
 
 
-def consensus_length(path):
+def read_consensus(path):
+    """Name and length of the consensus the copies were aligned to."""
     with open(path) as f:
-        return sum(len(line.strip()) for line in f if not line.startswith(">"))
+        lines = f.read().split("\n")
+    return lines[0][1:].split()[0], sum(len(x.strip()) for x in lines[1:])
 
 
 def read_profiles(path):
@@ -55,6 +57,7 @@ def main():
     p.add_argument("--families", nargs="+", required=True)
     p.add_argument("--profiles", nargs="+", required=True, help="one per family")
     p.add_argument("--consensus", nargs="+", required=True, help="one per family")
+    p.add_argument("--copies", nargs="+", required=True, help="one per family")
     p.add_argument("--groups", nargs="+", required=True, help="in panel order")
     p.add_argument("--max-elements", type=int, default=100)
     p.add_argument("--meanplot-cutoff", type=int, default=0)
@@ -73,9 +76,18 @@ def main():
         squeeze=False,
     )
 
-    for j, (fam, prof, cons) in enumerate(zip(a.families, a.profiles, a.consensus)):
-        length = consensus_length(cons)
+    entries = zip(a.families, a.profiles, a.consensus, a.copies)
+    for j, (fam, prof, cons, cop) in enumerate(entries):
+        ref, length = read_consensus(cons)
         df = read_profiles(prof)
+        # copies per subfamily that made it into the profiles (for a group of
+        # subfamilies, copies that do not align to the consensus drop out)
+        copies = pd.read_csv(cop, sep="\t", dtype={"chrom": str})
+        copies = copies[copies["plotted"]]
+        used = df[COPY].drop_duplicates().merge(copies, on=COPY)
+        for sub, n in copies.groupby("subfamily").size().items():
+            n_used = int((used["subfamily"] == sub).sum())
+            print(f"{fam}: {sub}: {n_used} of {n} full-length copies profiled")
         for i, group in enumerate(a.groups):
             ax = axes[i, j]
             colour = colours[i % len(colours)]
@@ -107,7 +119,8 @@ def main():
             if j == 0:
                 ax.set_ylabel(group)
             if i == 0:
-                ax.set_title(fam)
+                title = fam if ref == fam else f"{fam}\n(aligned to {ref})"
+                ax.set_title(title, fontsize=10)
             if i == nrow - 1:
                 ax.set_xlabel("Position in consensus (bp)")
             else:

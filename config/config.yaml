@@ -122,10 +122,12 @@ methylation:
   # 5hmC counts as not methylated, unlike with combine_5hmc above)
   methylartist:
     group_by: condition # one profile per condition (replicates pooled) or per sample
-    # Composite profiles (Fig. 4b), in one figure: a column per TE subfamily
-    # and a panel per group, with the mCpG profile of each full-length copy
-    # along the consensus and their mean. Names as in the TE library
-    # (genome: te_fasta), e.g. [L1MdTf_I, L1MdTf_II].
+    # Composite profiles (Fig. 4b), in one figure: a column per entry and a
+    # panel per group, with the mCpG profiles of full-length copies along the
+    # consensus and their mean. An entry is a subfamily as named in the TE
+    # library (genome: te_fasta), e.g. L1MdTf_I, or a prefix that pools the
+    # subfamilies named <prefix>_*, e.g. L1MdTf (= L1MdTf_I + L1MdTf_II), aligned
+    # to the consensus of the subfamily with the most full-length copies.
     families: []
     # Full-length copies: their RepeatMasker alignment covers at least this
     # fraction of the consensus (as in the atac-seq workflow); Methylartist also

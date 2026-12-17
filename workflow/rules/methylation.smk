@@ -111,8 +111,9 @@ if METH_RUN:
     # -------------------------------------------------------------------------
     rule methylartist_family:
         """
-        Full-length copies of a TE subfamily (at least min_consensus_fraction of
-        its consensus covered) and its consensus: see te_full_length_copies.py.
+        Full-length copies of a TE subfamily, or of the subfamilies <entry>_*
+        (at least min_consensus_fraction of their consensus covered), and the
+        consensus to align them to: see te_full_length_copies.py.
         """
         input:
             rmsk=RMSK_BED,
@@ -138,7 +139,7 @@ if METH_RUN:
             out=lambda w, input: f"--rmsk-out {input.out[0]}" if input.out else "",
             fraction=MA["min_consensus_fraction"],
         shell:
-            "python {params.script} --family {wildcards.family:q} "
+            "python {params.script} --entry {wildcards.family:q} "
             "--te-fasta {input.te} --rmsk-bed {input.rmsk} {params.out} "
             "--min-consensus-fraction {params.fraction} --bed {output.bed} "
             "--tsv {output.tsv} --fasta {output.fa} > {log} 2>&1"
@@ -213,6 +214,10 @@ if METH_RUN:
                 "results/methylation/methylartist/composite/{family}/consensus.fa",
                 family=MA_FAMILIES,
             ),
+            copies=expand(
+                "results/methylation/methylartist/composite/{family}/copies.tsv",
+                family=MA_FAMILIES,
+            ),
         output:
             "results/plots/methylartist/composite.pdf",
         log:
@@ -227,6 +232,7 @@ if METH_RUN:
         shell:
             "python {params.script} --families {params.families:q} "
             "--profiles {input.profiles} --consensus {input.consensus} "
+            "--copies {input.copies} "
             "--groups {params.groups:q} --max-elements {params.ma[max_elements]} "
             "--meanplot-cutoff {params.ma[meanplot_cutoff]} --out {output} "
             "> {log} 2>&1"
@@ -316,14 +322,9 @@ if METH_RUN:
             "../envs/methylartist.yaml"
         params:
             interval=lambda w: MA_REGIONS[w.region]["interval"],
-            bams=lambda w, input: ",".join(input.bams),
-            gtf=lambda w, input: f"-g {input.gtf[0]}" if input.gtf else "",
-            highlight=lambda w: (
-                f"-l {MA_REGIONS[w.region]['highlight']}"
-                if MA_REGIONS[w.region]["highlight"]
-                else ""
-            ),
+            script=f"{SCRIPTS}/methylartist_locus.sh",
+            gtf=lambda w, input: input.gtf[0] if input.gtf else "",
+            highlight=lambda w: MA_REGIONS[w.region]["highlight"] or "",
         shell:
-            "methylartist locus -b {params.bams} -i {params.interval} -r {input.ref} "
-            "-n CG -m m {params.gtf} --bed {input.tes} {params.highlight} "
-            "--samplebox -o {output} > {log} 2>&1"
+            "bash {params.script} {output} {params.interval:q} {input.ref} "
+            "{input.tes} {params.highlight:q} {params.gtf:q} {input.bams} > {log} 2>&1"

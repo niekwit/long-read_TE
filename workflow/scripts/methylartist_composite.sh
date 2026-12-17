@@ -8,8 +8,10 @@
 # fraction, where Methylartist counts a CpG called 5hmC as not methylated.
 # --meanplot_cutoff 1 keeps every position of every copy in the table; the
 # figure applies the cutoff for the mean. Methylartist's own figure is not kept.
-# If no copy has enough calls ("no successful alignments!"), or there is no
-# full-length copy, the table has only its header. Any other error before the
+# Methylartist 1.6.0 fails on a BAM without reads, so groups without reads at
+# the copies are left out (their panels in the figure are empty). If no copy has
+# enough calls ("no successful alignments!"), there is no full-length copy, or
+# no group has reads, the table has only its header. Any other error before the
 # table is written fails the job.
 set -euo pipefail
 
@@ -21,8 +23,30 @@ threads=$5
 fraction=$6
 mincalls=$7
 shift 7
-bams=$(realpath "$@" | paste -sd ,)
 header=$'chrom\tstart\tend\tstrand\tsample\tcoord\tmeth'
+# Methylartist plots the only modification in a BAM whatever --mod asks for, so
+# a BAM without 5mC calls must fail rather than be plotted as mCpG.
+has_5mc() {
+    (set +o pipefail
+    samtools view "$1" | head -n 1000 | grep -qP '\tM[Mm]:Z:[^\t]*C\+[a-z]*m')
+}
+
+bams=""
+for bam in "$@"; do
+    if [[ $(samtools view -c "$bam") -eq 0 ]]; then
+        echo "WARNING: no reads in $bam, group left out" >&2
+    elif ! has_5mc "$bam"; then
+        echo "ERROR: no 5mC calls (MM tag C+m) in the first reads of $bam" >&2
+        exit 1
+    else
+        bams+="${bams:+,}$(realpath "$bam")"
+    fi
+done
+if [[ -z "$bams" ]]; then
+    echo "WARNING: no group has reads at the copies" >&2
+    echo "$header" | gzip > "$out"
+    exit 0
+fi
 
 if [[ ! -s "$bed" ]]; then
     echo "WARNING: no full-length copy (min_consensus_fraction $fraction)" >&2
