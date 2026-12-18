@@ -1,0 +1,15 @@
+sample,condition,platform,input
+# Paths are written by setup_analysis.sh (default data/fastq/<sample>.fastq.gz)
+MEF,parental,ont,data/fastq/MEF.fastq.gz
+miPSC_CTRL_1,control,ont,data/fastq/miPSC_CTRL_1.fastq.gz
+miPSC_CTRL_2,control,ont,data/fastq/miPSC_CTRL_2.fastq.gz
+miPSC_CTRL_3,control,ont,data/fastq/miPSC_CTRL_3.fastq.gz
+miPSC_CTRL_4,control,ont,data/fastq/miPSC_CTRL_4.fastq.gz
+miPSC_CTRL_5,control,ont,data/fastq/miPSC_CTRL_5.fastq.gz
+miPSC_CTRL_6,control,ont,data/fastq/miPSC_CTRL_6.fastq.gz
+miPSC_LAM_1,lamivudine,ont,data/fastq/miPSC_LAM_1.fastq.gz
+miPSC_LAM_2,lamivudine,ont,data/fastq/miPSC_LAM_2.fastq.gz
+miPSC_LAM_3,lamivudine,ont,data/fastq/miPSC_LAM_3.fastq.gz
+miPSC_LAM_4,lamivudine,ont,data/fastq/miPSC_LAM_4.fastq.gz
+miPSC_LAM_5,lamivudine,ont,data/fastq/miPSC_LAM_5.fastq.gz
+miPSC_LAM_6,lamivudine,ont,data/fastq/miPSC_LAM_6.fastq.gz
