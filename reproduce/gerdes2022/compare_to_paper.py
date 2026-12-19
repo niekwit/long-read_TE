@@ -118,14 +118,16 @@ def paper_truncation(row, te_len, three_prime_tol, sine_five_prime_max):
     if name is None or name not in te_len:
         return "no_te_alignment", start, end
     locate = str(row.get("truncation", ""))
-    if te_len[name] - end > three_prime_tol:
-        if locate in ("3p_unknown", "5p3p_unknown"):
-            return "3p_unknown", start, end
+    three_p_short = te_len[name] - end > three_prime_tol
+    if three_p_short and locate not in ("3p_unknown", "5p3p_unknown"):
         return "3p_truncated", start, end
+    # a SINE whose 3' end is unseen still gets the 5' check
     if norm_class(row["te_class"]) == "SINE" and start > sine_five_prime_max:
         if locate in ("5p_unknown", "5p3p_unknown"):
             return "sine_5p_unknown", start, end
         return "sine_5p_truncated", start, end
+    if three_p_short:
+        return "3p_unknown", start, end
     return "pass", start, end
 
 

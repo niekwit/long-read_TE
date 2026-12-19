@@ -120,8 +120,9 @@ check_chunk() {
     if [[ $winner == "$local_md5" ]]; then
         say "chunk $i (bytes $s-$e): EBI served a different version once; local copy confirmed ($votes)"
     else
+        # errexit is off here (scan runs in a pipeline under set +e): check dd
         dd if="$work/r$k" of="$tarball" bs=4M oflag=seek_bytes seek="$s" conv=notrunc,fsync \
-            status=none
+            status=none || { say "FAILED: cannot write chunk $i (bytes $s-$e) to $tarball"; exit 1; }
         echo "$i" >> "$work/repaired"
         say "chunk $i (bytes $s-$e): REPAIRED, local copy was wrong ($votes)"
     fi
