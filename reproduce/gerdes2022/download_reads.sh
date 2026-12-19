@@ -345,8 +345,6 @@ fetch() {
             "are in $LIST$([[ $MODE != stream ]] && echo "; tarball kept in $TMP")" | tee -a "$log"
         return 1
     fi
-    # a complete (md5-checked) tarball is deleted only now that the reads are out
-    if [[ $MODE != stream ]]; then rm -f "$TMP/$run.tar.gz"; fi
     if [[ $FAST5 == 1 ]] && [[ -z $(find "$F5DIR" -name '*.fast5' -print -quit 2>/dev/null) ]]; then
         echo "$sample: WARNING: --fast5 given but no fast5_pass files found" | tee -a "$log"
     fi
@@ -354,6 +352,8 @@ fetch() {
         echo "$sample: FAILED to move the reads to $final" | tee -a "$log"
         return 1
     fi
+    # a complete (md5-checked) tarball is deleted only now that the reads are in place
+    if [[ $MODE != stream ]]; then rm -f "$TMP/$run.tar.gz"; fi
     printf '%s\t%s\t%s\t%s\n' "$run" "${got:-md5 not checked (head mode)}" "$(date -Iseconds)" \
         "fast5=$FAST5,fail=$FAIL" > "$done"
     echo "$sample: done, $(du -h "$final" | cut -f1) FASTQ ($(date))" | tee -a "$log"
