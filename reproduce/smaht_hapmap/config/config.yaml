@@ -1,0 +1,189 @@
+# SMaHT HapMap-mixture benchmark, chr1 only: R10.4.1 ONT reads (Dorado sup
+# v4.2.0, BCM) of a mixture of six HapMap cell lines (83.5% HG005), scored
+# against the SMaHT somatic MEI benchmark (Zenodo 10.5281/zenodo.19636324).
+# setup_analysis.sh copies this file into the analysis directory; see
+# reproduce/smaht_hapmap/README.md.
+
+# Sample sheet: one row per sample (see README)
+samples: config/samples.csv
+
+# -----------------------------------------------------------------------------
+# Reference genome and LOCATE resources
+# -----------------------------------------------------------------------------
+genome:
+  # Label used in log messages and plot titles
+  name: GRCh38
+  # Published LOCATE bundle to download and use: GRCh38, Dm6 or IRGSPv1.
+  # Set to "" for any other genome and fill in the files below.
+  bundle: GRCh38
+  # Every entry below overrides the bundle's file when set. Each is a local path
+  # or an http(s)/ftp URL; gzipped files are decompressed.
+  fasta: "" # genome FASTA (reads are aligned to this, so it must be the same one LOCATE uses)
+  te_fasta: "" # TE consensus sequences
+  # "" = the bundle's class file if a bundle is set (a custom te_fasta then needs
+  # its own class file), else the class from RepeatMasker-style TE FASTA headers
+  # (name#LINE/L1)
+  te_class: ""
+  rmsk: "" # RepeatMasker BED (4th column = TE name in te_fasta); "build" = run RepeatMasker with te_fasta; "" without a bundle = not used
+  gap: "" # gap BED; "" without a bundle = built from runs of N in the genome
+  blacklist: "" # blacklist BED; "" without a bundle = not used
+  # LOCATE's AutoGluon filter models. Pretrained models exist only for the three
+  # bundles; for any other genome borrow them from one (models_bundle: GRCh38) or
+  # give the two model directories.
+  models_bundle: ""
+  high_freq_model: ""
+  low_freq_model: ""
+
+# -----------------------------------------------------------------------------
+# Alignment (minimap2 -a -Y, as LOCATE requires)
+# -----------------------------------------------------------------------------
+align:
+  threads: 16
+  # minimap2 preset for each value allowed in the samples.csv "platform" column
+  presets:
+    ont: map-ont # R9.4.1 / older ONT reads
+    ont_hq: lr:hq # Dorado sup/hac R10.4.1 reads
+    hifi: map-hifi # PacBio HiFi
+    clr: map-pb # PacBio CLR
+  extra: ""
+  sort_mem: 1G # samtools sort memory per thread (16 threads: 16 GB)
+
+# -----------------------------------------------------------------------------
+# LOCATE
+# -----------------------------------------------------------------------------
+locate:
+  threads: 16
+  mem_mb: 64000
+  genotyper: bayesian # bayesian or threshold
+  extra: "" # other LOCATE options, e.g. "-d 50 -O 200 -l 100"
+  keep_tmp: false # keep LOCATE's tmp_build/tmp_assm/tmp_anno directories
+
+# -----------------------------------------------------------------------------
+# Cross-sample comparison
+# -----------------------------------------------------------------------------
+compare:
+  max_dist: 100 # bp; calls from different samples closer than this are one site...
+  match: class # ...if they also share the TE "class", "family" or "none"
+  # A sample-specific insertion (candidate de novo / somatic) PASSes in exactly
+  # one sample, has no call at all (passed or not) in any other sample, and
+  # every other sample has enough reads over the site to rule it out:
+  min_depth: 5 # reads over the site needed in every other sample
+  min_mapq: 20 # mapping quality of reads counted for min_depth
+  # Conditions that only serve as controls, e.g. [parental]: insertions unique
+  # to one of their samples are not reported as sample-specific.
+  reference_conditions: []
+  # Off on purpose: the benchmark's "somatic" insertions are germline
+  # polymorphisms of the minor cell lines, so a catalogue of known non-reference
+  # insertions would remove the very calls that are scored.
+  known_insertions: "" # BED of known polymorphic insertions to exclude (path or URL)
+  known_window: 100 # bp around known insertions
+
+# -----------------------------------------------------------------------------
+# Optional second caller: sTELLeR (Bilgrav Saether & Eisfeldt 2024,
+# Bioinformatics 40:btae686). Fast, assembly- and model-free; calls only
+# insertions supported by several reads (germline / high-frequency), so it
+# confirms LOCATE's high-frequency calls, not its single-read ones. Its calls
+# are matched with LOCATE's per sample using compare: max_dist and match.
+# -----------------------------------------------------------------------------
+steller:
+  run: false
+  sr: 3 # a call needs MORE than this many TE-matching reads (sTELLeR --sr)
+  max_reads: 100 # skip clusters with more reads (repeats/collapsed regions)
+  mapq: 20 # minimum mapping quality of reads used
+  mem_mb: 8000
+  # sTELLeR style (ont, hifi or pb) per platform; by default derived from the
+  # minimap2 preset (map-ont, lr:hq -> ont; map-hifi -> hifi; map-pb -> pb)
+  style: {}
+
+# -----------------------------------------------------------------------------
+# Optional second caller: TLDR 1.2.2 (Ewing et al. 2020, Mol Cell 80:915,
+# doi:10.1016/j.molcel.2020.10.024), the caller of Gerdes et al. 2022. It runs
+# once on all BAMs together and builds each insertion as a consensus of its
+# reads (no assembly, no model); its Exonerate step aligns every read to every
+# TE consensus, so a large library (e.g. all of Dfam) is slow. Its calls are
+# matched with LOCATE's per sample using compare: max_dist and match.
+# -----------------------------------------------------------------------------
+tldr:
+  run: true
+  # TE library with TLDR headers (>Superfamily:Subfamily, e.g. TLDR's own
+  # ref/teref.mouse.fa; path or URL). "" = genome: te_fasta, with the class as
+  # superfamily
+  # TLDR's own human library for ONT data, pinned to the commit used for the
+  # Gerdes 2022 reproduction
+  te_fasta: https://raw.githubusercontent.com/adamewing/tldr/46d9718591505f66dad4a76c8419549c9b054fed/ref/teref.ont.human.fa
+  # 1 read: low-frequency (somatic-like) insertions have only a few reads; the
+  # comparison reports recall by allele frequency and uses TLDR's Filter
+  min_reads: 1 # reads (all samples together) to form a cluster (-m)
+  embed_min_reads: 1 # reads that contain the whole insertion (--embed_minreads)
+  min_te_len: 200 # bp (--min_te_len)
+  max_te_len: 10000 # bp (--max_te_len)
+  max_cluster_size: 0 # downsample larger clusters (--max_cluster_size); 0 = no limit
+  # calls used in the comparison with LOCATE: "pass" (TLDR Filter = PASS) or
+  # "gerdes2022" (that paper's call filters; see README)
+  keep: pass
+  threads: 16
+  mem_mb: 64000
+  extra: "" # other TLDR options
+
+# -----------------------------------------------------------------------------
+# Gene annotation of insertion sites and IGV slices
+# -----------------------------------------------------------------------------
+annotation:
+  # Off: with a single sample every PASS call is "sample-specific", and an IGV
+  # slice would be cut for each of them
+  run: false
+  # GTF with the same chromosome names as the genome FASTA (path or URL)
+  gtf: https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/genes/hg38.ncbiRefSeq.gtf.gz
+  promoter: [1000, 500] # bp upstream, downstream of each TSS
+  igv_flank: 5000 # bp around each sample-specific insertion
+
+# -----------------------------------------------------------------------------
+# CpG methylation (needs BAM input with MM/ML tags, e.g. Dorado 5mCG_5hmCG
+# models or PacBio HiFi 5mC calls)
+# -----------------------------------------------------------------------------
+methylation:
+  run: false
+  threads: 8
+  combine_5hmc: true # count 5hmC as methylated (modkit --combine-mods)
+  pileup_extra: ""
+  min_cov: 5 # reads per CpG for flank profiles
+  flank: 5000 # bp each side of insertion sites for flank profiles
+  bin: 500 # bp bins of the flank profiles
+  top_families: 30 # TE families shown in the heatmap (most CpGs first)
+  # Differentially methylated reference TE elements (Fisher's exact test on
+  # pooled methylated/unmethylated calls, Bonferroni)
+  diff:
+    run: false
+    condition_a: ""
+    condition_b: ""
+    min_cov: 20 # calls per element in each condition
+    alpha: 0.05
+  # Methylartist plots (Cheetham et al. 2022), as in Gerdes et al. 2022 Fig. 4b/c
+  # They show the mCpG fraction: 5mC calls at reference CpGs (a CpG called
+  # 5hmC counts as not methylated, unlike with combine_5hmc above)
+  methylartist:
+    group_by: condition # one profile per condition (replicates pooled) or per sample
+    # Composite profiles (Fig. 4b), in one figure: a column per entry and a
+    # panel per group, with the mCpG profiles of full-length copies along the
+    # consensus and their mean. An entry is a subfamily as named in the TE
+    # library (genome: te_fasta), e.g. L1MdTf_I, or a prefix that pools the
+    # subfamilies named <prefix>_*, e.g. L1MdTf (= L1MdTf_I + L1MdTf_II), aligned
+    # to the consensus of the subfamily with the most full-length copies.
+    families: []
+    # Full-length copies: their RepeatMasker alignment covers at least this
+    # fraction of the consensus (as in the atac-seq workflow); Methylartist also
+    # requires this fraction of the consensus to align
+    min_consensus_fraction: 0.9
+    max_elements: 100 # copies drawn per panel (random sample)
+    min_calls: 100 # methylation calls a copy needs to be plotted
+    meanplot_cutoff: 0 # copies per position for the mean profile; 0 = Methylartist's rule (median positions per copy, see README)
+    # Locus plots (Fig. 4c): reads, genes (annotation: gtf) and reference TEs
+    # of a region. name: chrom:start-end, or name: {interval: chrom:start-end,
+    # highlight: start-end} to shade part of it (e.g. an L1 5'UTR).
+    regions: {}
+
+# -----------------------------------------------------------------------------
+# Plots
+# -----------------------------------------------------------------------------
+plots:
+  top_families: 20
