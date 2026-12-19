@@ -246,8 +246,12 @@ fetch() {
             echo "$sample: FAILED (transfer or extraction; see $log)" | tee -a "$log"
             return 1
         fi
-        wait "$md5pid"
-        got=$(cat "$sumfile")
+        # an empty checksum would pass as head mode's "md5 not checked" below
+        if ! wait "$md5pid" || ! got=$(cat "$sumfile") || [[ ! $got =~ ^[0-9a-f]{32}$ ]]; then
+            rm -f "$fifo" "$sumfile" "$PART"
+            echo "$sample: FAILED: no md5 of the transfer (see $log)" | tee -a "$log"
+            return 1
+        fi
         rm -f "$fifo" "$sumfile"
     elif [[ $MODE == head ]]; then
         mkdir -p "$TMP"
