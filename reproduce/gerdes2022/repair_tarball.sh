@@ -174,7 +174,8 @@ while ((i < n)); do
         sleep "$RETRY_WAIT"
     fi
 done
-repaired=$(cat "$work/repaired" 2>/dev/null | wc -l)
+repaired=0
+[[ -e $work/repaired ]] && repaired=$(wc -l < "$work/repaired")
 rm -f "$work"/r1 "$work/repaired"
 rmdir "$work" 2>/dev/null || true
 
@@ -184,6 +185,8 @@ if [[ $got == "$md5" ]]; then
     rm -f "$progress"
     say "md5 OK"
 else
-    say "md5 still wrong ($got, expected $md5)"
+    # rescan from the start on the next run instead of skipping every chunk
+    echo 0 > "$progress"
+    say "md5 still wrong ($got, expected $md5); rerun to scan all chunks again"
     exit 1
 fi

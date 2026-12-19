@@ -60,7 +60,7 @@ for s in "$@"; do
     "$DORADO" basecaller "$MODEL" "$p5" --recursive --device "$DEVICE" \
         --modified-bases 5mCG --min-qscore 9 \
         > "$bam.part" 2> "$DATA/logs/$s.dorado.log"
-    samtools quickcheck "$bam.part"
+    samtools quickcheck -u "$bam.part"   # -u: unaligned, no @SQ lines
     mv "$bam.part" "$bam"
     [[ $CLEAN == 1 ]] && rm -rf "$p5"
     echo "$s: $bam ($(samtools view -c "$bam") reads)"

@@ -12,7 +12,8 @@
 #   <outdir>/fastq/<sample>.done           written once the md5 has been checked
 #
 # Samples with a .done file are skipped, so the script can simply be rerun after
-# a failure. The first failed sample stops the script: no new downloads are
+# a failure. A sample done without --fast5 (or --fail) is downloaded again when
+# the option is given later. The first failed sample stops the script: no new downloads are
 # started (those already running finish), so a blocked or throttled server does
 # not get a burst of failing requests for the remaining samples. The md5 of
 # every complete tarball is checked against ENA's. EBI sometimes serves wrong
@@ -108,11 +109,28 @@ for s in "${SAMPLES[@]}"; do
         || { echo "Unknown sample $s (see $RUNS)" >&2; exit 1; }
 done
 
+# A sample is done if its .done file exists and records the extraction options
+# asked for now: a FASTQ-only download does not count for --fast5 or --fail.
+# A .done file without the options (older runs) counts as neither.
+is_done() {
+    local opts
+    [[ -e $1 ]] || return 1
+    opts=$(cut -f4 "$1")
+    [[ $FAST5 == 0 || $opts == *fast5=1* ]] && [[ $FAIL == 0 || $opts == *fail=1* ]]
+}
+
 if [[ $DRY == 1 ]]; then
-    awk -F'\t' -v list="${SAMPLES[*]}" -v out="$OUT" '
-        BEGIN {n = split(list, a, " "); for (i = 1; i <= n; i++) want[a[i]] = 1}
+    donelist=""
+    for s in "${SAMPLES[@]}"; do
+        if is_done "$OUT/fastq/$s.done"; then donelist+="$s "; fi
+    done
+    awk -F'\t' -v list="${SAMPLES[*]}" -v donelist="$donelist" '
+        BEGIN {
+            n = split(list, a, " "); for (i = 1; i <= n; i++) want[a[i]] = 1
+            n = split(donelist, a, " "); for (i = 1; i <= n; i++) isdone[a[i]] = 1
+        }
         NR > 1 && ($1 in want) {
-            done = (system("test -e " out "/fastq/" $1 ".done") == 0)
+            done = ($1 in isdone)
             printf "%-14s %s %7.1f GB %s\n", $1, $3, $5 / 1e9, done ? "(done)" : ""
             if (!done) t += $5
         }
@@ -191,9 +209,12 @@ fetch() {
     read -r run url bytes md5 < <(awk -F'\t' -v s="$sample" '$1 == s {print $3, $4, $5, $6}' "$RUNS")
     local final="$OUT/fastq/$sample.fastq.gz" done="$OUT/fastq/$sample.done"
     local log="$OUT/logs/$sample.log"
-    if [[ -e $done ]]; then
+    if is_done "$done"; then
         echo "$sample: already done"
         return 0
+    elif [[ -e $done ]]; then
+        echo "$sample: the earlier download lacked --fast5 or --fail; downloading again" \
+            | tee -a "$log"
     fi
     export PART="$final.part" F5DIR="$OUT/fast5/$sample" FAST5 FAIL
     export LIST="$OUT/logs/$sample.members.txt"   # tar_member.sh logs every file name here
@@ -324,11 +345,12 @@ fetch() {
         echo "$sample: WARNING: --fast5 given but no fast5_pass files found" | tee -a "$log"
     fi
     mv "$PART" "$final"
-    printf '%s\t%s\t%s\n' "$run" "${got:-md5 not checked (head mode)}" "$(date -Iseconds)" > "$done"
+    printf '%s\t%s\t%s\t%s\n' "$run" "${got:-md5 not checked (head mode)}" "$(date -Iseconds)" \
+        "fast5=$FAST5,fail=$FAIL" > "$done"
     echo "$sample: done, $(du -h "$final" | cut -f1) FASTQ ($(date))" | tee -a "$log"
 }
 
-export -f download repair_extract fetch
+export -f download repair_extract fetch is_done
 export RUNS OUT MODE TMP FAST5 FAIL MEMBER REPAIR RETRY_WAIT STALL_MAX
 
 # Exit status 255 makes xargs start no new samples after the first failure.
