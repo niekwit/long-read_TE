@@ -1,0 +1,14 @@
+sample	condition	run	url	bytes	md5
+MEF	parental	ERR7222465	https://ftp.sra.ebi.ac.uk/vol1/run/ERR722/ERR7222465/MEF_I222e2.tar.gz	470742662097	6dff6a7f0b66fb781678ac7e9bad888d
+miPSC_LAM_1	lamivudine	ERR7222468	https://ftp.sra.ebi.ac.uk/vol1/run/ERR722/ERR7222468/miPSC_LAM_1.tar.gz	654123108062	a07665dc95b7466cfe019055daf4ed4f
+miPSC_LAM_2	lamivudine	ERR7222469	https://ftp.sra.ebi.ac.uk/vol1/run/ERR722/ERR7222469/miPSC_LAM_2.tar.gz	657799494462	ebe06b1e7a84cc15bdf3682e2e8ad3a5
+miPSC_LAM_3	lamivudine	ERR9952807	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952807/miPSC_LAM_3.tar.gz	789946834321	17758a5720d7c8f1bbe858fbd54c9260
+miPSC_LAM_4	lamivudine	ERR9952808	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952808/miPSC_LAM_4.tar.gz	828374378055	052f652e6cceb271678d3e7d8acf4edf
+miPSC_LAM_5	lamivudine	ERR9952809	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952809/miPSC_LAM_5.tar.gz	498941855500	a8c404f3a7d6482adffd2727ed5ea1d6
+miPSC_LAM_6	lamivudine	ERR9952810	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952810/miPSC_LAM_6.tar.gz	795864801851	e54b9d4fd662b781a424b42c76edd468
+miPSC_CTRL_1	control	ERR7222466	https://ftp.sra.ebi.ac.uk/vol1/run/ERR722/ERR7222466/miPSC_CTRL_1.tar.gz	1122889503532	7e0407d950098f5687e2f1c5d196073b
+miPSC_CTRL_2	control	ERR7222467	https://ftp.sra.ebi.ac.uk/vol1/run/ERR722/ERR7222467/miPSC_CTRL_2.tar.gz	931939556245	a17308f8b3aa31535e7074ef299b45d6
+miPSC_CTRL_3	control	ERR9952803	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952803/miPSC_CTRL_3.tar.gz	807910012779	93ea2596cc8ef248a0000da089468665
+miPSC_CTRL_4	control	ERR9952804	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952804/miPSC_CTRL_4.tar.gz	839169547065	96239b95702995f7e3390319e108065f
+miPSC_CTRL_5	control	ERR9952805	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952805/miPSC_CTRL_5.tar.gz	662589267276	3aa32584a8369d34c6ee1b963ea8a19c
+miPSC_CTRL_6	control	ERR9952806	https://ftp.sra.ebi.ac.uk/vol1/run/ERR995/ERR9952806/miPSC_CTRL_6.tar.gz	793574887984	bc15c1338557a1a4137e0329ae726dc0

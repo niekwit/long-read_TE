@@ -205,6 +205,10 @@ This downloads the Dm6 bundle (≈ 400 MB) and the UCSC dm6 RefSeq GTF.
 
 GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs this test on every pull request to `main` and every push to `main`. It also checks formatting of the changed files (snakefmt for Snakemake files, Prettier for YAML) and runs `snakemake --lint`.
 
+### Full data set: mouse iPSCs (Gerdes et al. 2022)
+
+[reproduce/gerdes2022/](reproduce/gerdes2022/README.md) re-analyses the whole-genome ONT data (R9.4.1, 13 samples, ENA PRJEB20569) of [Gerdes et al. 2022](https://doi.org/10.1038/s41467-022-35180-x) and compares the calls with the paper's 3,975 parental and 43 de novo TE insertions. It needs about 10 TB of download and a large machine.
+
 ## Software
 
 - LOCATE ([Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618)), with wtdbg2 and AutoGluon;
