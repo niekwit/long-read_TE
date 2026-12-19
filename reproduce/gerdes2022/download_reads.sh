@@ -215,6 +215,8 @@ fetch() {
     elif [[ -e $done ]]; then
         echo "$sample: the earlier download lacked --fast5 or --fail; downloading again" \
             | tee -a "$log"
+        # the old outputs are about to be replaced: a failed rerun must not count as done
+        rm -f "$done"
     fi
     export PART="$final.part" F5DIR="$OUT/fast5/$sample" FAST5 FAIL
     export LIST="$OUT/logs/$sample.members.txt"   # tar_member.sh logs every file name here
@@ -344,7 +346,10 @@ fetch() {
     if [[ $FAST5 == 1 ]] && [[ -z $(find "$F5DIR" -name '*.fast5' -print -quit 2>/dev/null) ]]; then
         echo "$sample: WARNING: --fast5 given but no fast5_pass files found" | tee -a "$log"
     fi
-    mv "$PART" "$final"
+    if ! mv "$PART" "$final"; then
+        echo "$sample: FAILED to move the reads to $final" | tee -a "$log"
+        return 1
+    fi
     printf '%s\t%s\t%s\t%s\n' "$run" "${got:-md5 not checked (head mode)}" "$(date -Iseconds)" \
         "fast5=$FAST5,fail=$FAIL" > "$done"
     echo "$sample: done, $(du -h "$final" | cut -f1) FASTQ ($(date))" | tee -a "$log"
