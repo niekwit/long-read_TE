@@ -1,0 +1,10 @@
+name: smaht-hapmap
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - samtools=1.21 # remote BAM slices over HTTPS (download_chr1.sh)
+  - curl
+  - python=3.12
+  - pandas=2.2
+  - numpy

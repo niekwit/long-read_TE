@@ -209,6 +209,10 @@ GitHub Actions ([.github/workflows/main.yaml](.github/workflows/main.yaml)) runs
 
 [reproduce/gerdes2022/](reproduce/gerdes2022/README.md) re-analyses the whole-genome ONT data (R9.4.1, 13 samples, ENA PRJEB20569) of [Gerdes et al. 2022](https://doi.org/10.1038/s41467-022-35180-x) and compares the calls with the paper's 3,975 parental and 43 de novo TE insertions. It needs about 10 TB of download and a large machine.
 
+### Truth set: human ONT R10.4.1 (SMaHT HapMap mixture, chr1)
+
+[reproduce/smaht_hapmap/](reproduce/smaht_hapmap/README.md) runs the workflow on chr1 of the SMaHT HapMap-mixture ONT data (R10.4.1, Dorado sup, open access; about 26 GB at 100×). It scores the calls against the SMaHT somatic MEI benchmark ([doi:10.5281/zenodo.19636324](https://doi.org/10.5281/zenodo.19636324)): 413 L1, Alu and SVA insertions on chr1 at 0.25–14% allele frequency.
+
 ## Software
 
 - LOCATE ([Hu et al. 2026](https://doi.org/10.1016/j.crmeth.2026.101618)), with wtdbg2 and AutoGluon;
