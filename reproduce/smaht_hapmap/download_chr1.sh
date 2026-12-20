@@ -78,8 +78,18 @@ FINAL="$OUT/bam/$NAME.bam"
 DONE="$OUT/bam/$NAME.done"
 LOG="$OUT/logs/$NAME.log"
 if [[ -e $DONE ]]; then
-    echo "$FINAL: already done ($DONE)"
-    exit 0
+    # the output name has no depth: only reuse a download of the same source BAM
+    done_src=$(awk -F'\t' '$1 == "source" {print $2}' "$DONE")
+    if [[ $done_src != "$URL" ]]; then
+        echo "$FINAL was downloaded from ${done_src:-an unknown source}; use another -o or remove $DONE to switch to -s $DEPTH" >&2
+        exit 1
+    fi
+    if [[ -s $FINAL ]]; then
+        echo "$FINAL: already done ($DONE)"
+        exit 0
+    fi
+    echo "$DONE exists but $FINAL is missing; downloading again" >&2
+    rm -f "$DONE"
 fi
 # the chunks of an earlier run must come from the same source BAM
 if [[ -e $TMP/source ]] && [[ $(cat "$TMP/source") != "$URL" ]]; then
@@ -130,8 +140,9 @@ echo "$(wc -l < "$TMP/chunks.txt") chunks of $CHUNK_MB Mb ($(date))" | tee -a "$
 
 fetch_chunk() {
     # every mapped, non-secondary record that STARTS in the chunk (pos filter):
-    # a record overlapping two chunks is then kept once
-    local chrom=$1 s=$2 e=$3 part="$TMP/$1_$2.bam"
+    # a record overlapping two chunks is then kept once. The file name holds
+    # both ends, so a rerun with another -c never reuses a chunk of other size
+    local chrom=$1 s=$2 e=$3 part="$TMP/$1_$2_$3.bam"
     [[ -e $part.done ]] && return 0
     if retry samtools view -b -F 0x104 -e "pos >= $s && pos <= $e" \
         -o "$part.tmp" -X "$URL" "$TMP/source.bam.bai" "$chrom:$s-$e" 2>> "$LOG" \
@@ -155,7 +166,7 @@ if ! xargs -P "$JOBS" -L 1 bash -c 'fetch_chunk "$@" || exit 255' _ < "$TMP/chun
 fi
 
 parts=()
-while read -r chrom s e; do parts+=("$TMP/${chrom}_$s.bam"); done < "$TMP/chunks.txt"
+while read -r chrom s e; do parts+=("$TMP/${chrom}_${s}_$e.bam"); done < "$TMP/chunks.txt"
 samtools cat -o "$TMP/all.bam" "${parts[@]}"
 
 # primary records on the chromosome(s), and the reads that have only a
