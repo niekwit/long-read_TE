@@ -65,6 +65,8 @@ while getopts "o:s:r:c:j:kh" opt; do
     esac
 done
 [[ -n ${SOURCES[$DEPTH]:-} ]] || { echo "-s must be 100x, 67x or 33x" >&2; exit 1; }
+[[ $CHUNK_MB =~ ^[1-9][0-9]*$ ]] || { echo "-c must be a positive whole number of Mb" >&2; exit 1; }
+[[ $JOBS =~ ^[1-9][0-9]*$ ]] || { echo "-j must be a positive whole number" >&2; exit 1; }
 for tool in samtools curl; do
     command -v "$tool" >/dev/null || { echo "$tool not found (see envs/smaht.yaml)" >&2; exit 1; }
 done
