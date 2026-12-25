@@ -79,23 +79,6 @@ compare:
   known_window: 100 # bp around known insertions
 
 # -----------------------------------------------------------------------------
-# Optional second caller: sTELLeR (Bilgrav Saether & Eisfeldt 2024,
-# Bioinformatics 40:btae686). Fast, assembly- and model-free; calls only
-# insertions supported by several reads (germline / high-frequency), so it
-# confirms LOCATE's high-frequency calls, not its single-read ones. Its calls
-# are matched with LOCATE's per sample using compare: max_dist and match.
-# -----------------------------------------------------------------------------
-steller:
-  run: false
-  sr: 3 # a call needs MORE than this many TE-matching reads (sTELLeR --sr)
-  max_reads: 100 # skip clusters with more reads (repeats/collapsed regions)
-  mapq: 20 # minimum mapping quality of reads used
-  mem_mb: 8000
-  # sTELLeR style (ont, hifi or pb) per platform; by default derived from the
-  # minimap2 preset (map-ont, lr:hq -> ont; map-hifi -> hifi; map-pb -> pb)
-  style: {}
-
-# -----------------------------------------------------------------------------
 # Optional second caller: TLDR 1.2.2 (Ewing et al. 2020, Mol Cell 80:915,
 # doi:10.1016/j.molcel.2020.10.024), the caller of Gerdes et al. 2022. It runs
 # once on all BAMs together and builds each insertion as a consensus of its

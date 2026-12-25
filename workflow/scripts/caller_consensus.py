@@ -1,17 +1,15 @@
 """
-Match the LOCATE calls of each sample with those of the second callers
-(sTELLeR and/or TLDR).
+Match the LOCATE calls of each sample with those of the second caller (TLDR).
 
 Per sample and chromosome, calls are paired one to one, closest first, if
 they are at most --max-dist bp apart and (with --match) of the same TE class
 or family: LOCATE PASS calls with each second caller, then the second-caller
-calls left over with each other. sTELLeR reports the TE consensus name; its
-class is looked up in the TE class file. TLDR calls come from tldr_calls.py
-(one row per call and sample; only rows with kept = True are used).
+calls left over with each other. TLDR calls come from tldr_calls.py (one row
+per call and sample; only rows with kept = True are used).
 
 caller_consensus.tsv
     one row per insertion: callers = the callers that found it, joined with
-    '+' (e.g. locate+steller+tldr), with the details of each caller. Each
+    '+' (e.g. locate+tldr), with the details of each caller. Each
     second caller's <caller>_distance is the distance to the row's pos (the
     LOCATE call, else the first caller's call).
 caller_concordance.tsv
@@ -20,8 +18,8 @@ caller_concordance.tsv
     and matched pairs where the callers disagree on the class (class_mismatch;
     only with --match none or family), unmatched calls, and the fraction of
     each caller's calls that were matched. A second caller needs a minimum
-    number of supporting reads (sTELLeR: more than --steller-sr; TLDR:
-    --tldr-min-reads over all samples), so LOCATE's single- or few-read
+    number of supporting reads (TLDR: --tldr-min-reads over all
+    samples), so LOCATE's single- or few-read
     (low-frequency) calls may be out of its reach; the locate_multiread
     columns count only LOCATE calls with at least that many reads.
 """
@@ -49,13 +47,6 @@ DETAILS = {
         ("frequency", "frequency"),
         ("genotype", "genotype"),
         ("total_support", "support"),
-    ],
-    "steller": [
-        ("pos", "pos"),
-        ("ins_len", "ins_len"),
-        ("family", "family"),
-        ("te_class", "class"),
-        ("genotype", "genotype"),
     ],
     "tldr": [
         ("pos", "pos"),
@@ -98,49 +89,6 @@ SUMMARY_COLS = [
     "locate_multiread_both",
     "frac_locate_multiread_confirmed",
 ]
-
-# LOCATE reads the classes from the class file in upper case but writes
-# RETROPOSON as "Retroposon" (FileIO.pyx); label the other callers' calls the
-# same way so that classes compare equal
-LOCATE_CLASS_LABEL = {"RETROPOSON": "Retroposon"}
-
-
-def locate_label(cls):
-    return LOCATE_CLASS_LABEL.get(str(cls).upper(), cls)
-
-
-def read_steller(path, te_class):
-    rows = []
-    with open(path) as fh:
-        for line in fh:
-            if line.startswith("#") or not line.strip():
-                continue
-            f = line.rstrip("\n").split("\t")
-            info = dict(
-                kv.split("=", 1) if "=" in kv else (kv, "") for kv in f[7].split(";")
-            )
-            # TE names may contain ':' (FORMAT is TE:TS:HT:GT, TE first), so
-            # split the sample field from the right
-            keys = f[8].split(":")
-            fmt = dict(zip(keys, f[9].rsplit(":", len(keys) - 1)))
-            # MEINFO=<TE>,<start>,<end>: take the name as all but the last two
-            meinfo = info.get("MEINFO", "").split(",")
-            te = ",".join(meinfo[:-2]) if len(meinfo) >= 3 else fmt.get("TE", "")
-            end = int(meinfo[-1]) if len(meinfo) >= 3 and meinfo[-1].isdigit() else None
-            pos = int(f[1])
-            rows.append(
-                {
-                    "chrom": f[0],
-                    "pos": pos,
-                    "ins_len": (end if end is not None else pos) - pos,
-                    "family": te,
-                    "te_class": locate_label(te_class.get(te, "unknown")),
-                    "genotype": fmt.get("GT", ""),
-                    "support": np.nan,
-                }
-            )
-    cols = ["chrom", "pos", "ins_len", "family", "te_class", "genotype", "support"]
-    return pd.DataFrame(rows, columns=cols)
 
 
 def read_samples(path):
@@ -328,34 +276,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--locate", required=True, help="all_calls.tsv")
     ap.add_argument("--samples", nargs="+", required=True, help="sample:condition")
-    ap.add_argument("--steller", nargs="+", default=[], help="sample:vcf")
-    ap.add_argument("--tldr", help="calls.tsv of tldr_calls.py")
-    ap.add_argument("--te-class", required=True)
+    ap.add_argument("--tldr", required=True, help="calls.tsv of tldr_calls.py")
     ap.add_argument("--max-dist", type=int, default=100)
     ap.add_argument("--match", choices=["class", "family", "none"], default="class")
-    ap.add_argument("--steller-sr", type=int, default=3)
     ap.add_argument("--tldr-min-reads", type=int, default=3)
     ap.add_argument("--out-calls", required=True)
     ap.add_argument("--out-summary", required=True)
     a = ap.parse_args()
 
-    others = (["steller"] if a.steller else []) + (["tldr"] if a.tldr else [])
-    if not others:
-        ap.error("give --steller and/or --tldr")
+    others = ["tldr"]
     callers = ["locate"] + others
-    min_reads = {"steller": a.steller_sr + 1, "tldr": a.tldr_min_reads}
-
-    te_class = {}
-    with open(a.te_class) as fh:
-        for line in fh:
-            f = line.split()
-            if len(f) >= 2:
-                te_class[f[0]] = f[1]
+    min_reads = {"tldr": a.tldr_min_reads}
 
     all_loc = read_samples(a.locate)
     all_loc = all_loc[all_loc["passed"].astype(str).str.lower() == "true"]
-    steller_vcf = dict(t.split(":", 1) for t in a.steller)
-    all_tldr = read_tldr(a.tldr) if a.tldr else None
+    all_tldr = read_tldr(a.tldr)
 
     out, summary = [], []
     for token in a.samples:
@@ -368,12 +303,7 @@ def main():
         loc["pos"] = loc["start"]
         loc["te_class"] = loc["te_class"].fillna("unknown").astype(str)
         calls = {"locate": loc.reset_index(drop=True)}
-        if "steller" in others:
-            calls["steller"] = read_steller(steller_vcf[sample], te_class)
-        if "tldr" in others:
-            calls["tldr"] = all_tldr[all_tldr["sample"] == sample].reset_index(
-                drop=True
-            )
+        calls["tldr"] = all_tldr[all_tldr["sample"] == sample].reset_index(drop=True)
 
         groups = group_calls(calls, others, a.max_dist, a.match)
         out += [group_row(sample, condition, g, calls, callers) for g in groups]

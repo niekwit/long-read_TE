@@ -28,7 +28,7 @@ EBI sometimes serves wrong bytes inside an otherwise normal transfer: three of t
 
 ## Computational resources
 
-The data are 743 Gbp of reads, 57 Gbp (about 21× of mm10) per sample on average. The disk and memory figures follow from the data size and the workflow's settings. **The runtimes are estimates, not measurements**: nobody has run this data set through the workflow yet. Run one sample first (miPSC_LAM_5 is the smallest) and scale up: `benchmarks/<rule>/<sample>.tsv` records the run time (`s`) and peak memory (`max_rss`, MB) of each alignment, LOCATE, sTELLeR, NanoPlot and NanoComp job. If a job comes close to its memory reservation, raise it before the full run.
+The data are 743 Gbp of reads, 57 Gbp (about 21× of mm10) per sample on average. The disk and memory figures follow from the data size and the workflow's settings. Runtimes and memory marked *measured* come from the first full run (December 2026, 40 cores, 125 GB RAM, `--cores 40 --resources mem_mb=80000`, one alignment at a time, 8.5 days in total); the rest are estimates. Run one sample first (miPSC_LAM_5 is the smallest) and scale up: `benchmarks/<rule>/<sample>.tsv` records the run time (`s`) and peak memory (`max_rss`, MB) of each alignment, LOCATE, NanoPlot and NanoComp job. If a job comes close to its memory reservation, raise it before the full run.
 
 ### Recommended machine
 
@@ -36,7 +36,7 @@ The data are 743 Gbp of reads, 57 Gbp (about 21× of mm10) per sample on average
 |---|---|---|
 | CPU cores | 16 | 32–64 |
 | RAM | 64 GB (one large job at a time) | 128 GB or more (two alignment/LOCATE jobs side by side) |
-| Disk (local, not network/synced) | 1.6 TB | 2 TB, more with methylation (below) |
+| Disk (local, not network/synced) | 2.5 TB | 3 TB, more with methylation (below) |
 | Network | stable connection to EBI | ≥ 1 Gbit/s |
 | GPU | not needed | only for `basecall_5mC.sh` (NVIDIA, CUDA) |
 
@@ -46,13 +46,12 @@ Pass the available memory to Snakemake so it never runs more jobs than fit, e.g.
 
 | Job | Threads | Memory | Set in |
 |---|---|---|---|
-| alignment (minimap2 + samtools sort) | 16 | 48 GB reserved (16 GB + 2 GB per thread); sort uses 16 GB (`sort_mem: 1G` × 16) | `align: threads`, `sort_mem` |
-| LOCATE | 16 | 64 GB | `locate: threads`, `mem_mb` |
-| sTELLeR | 3 | 8 GB | `steller: mem_mb` |
+| alignment (minimap2 + samtools sort) | 16 | 48 GB reserved (16 GB + 2 GB per thread); sort uses 16 GB (`sort_mem: 1G` × 16); *measured* peak 34 GB | `align: threads`, `sort_mem` |
+| LOCATE | 16 | 64 GB; *measured* peak 19–33 GB | `locate: threads`, `mem_mb` |
 | TLDR (once, all 13 BAMs) | 16 | 64 GB reserved (a guess; check `benchmarks/tldr/tldr.tsv`) | `tldr: threads`, `mem_mb` |
 | RepeatMasker (once) | 32 | < 16 GB | rule `repeatmasker` |
 | NanoPlot (read QC) | 2 | 16 GB reserved | rule `nanoplot` |
-| NanoComp (once) | 2 | 30 GB reserved (4 GB + 2 GB per sample) | rule `nanocomp` |
+| NanoComp (once) | 2 | 30 GB reserved (4 GB + 2 GB per sample); *measured* peak 40 GB | rule `nanocomp` |
 | merge_calls (once; reads all 13 BAMs) | 1 | < 16 GB | |
 
 ### Disk space
@@ -61,32 +60,31 @@ Pass the available memory to Snakemake so it never runs more jobs than fit, e.g.
 |---|---|---|
 | Tarballs | 0 (stream mode) | `-m disk`: up to 1.1 TB per concurrent download, deleted after extraction |
 | FASTQ (`<data>/fastq/`) | ≈ 0.7 TB | 31–80 Gbp per sample, ≈ 30–75 GB each. Keep them: the workflow reads them again if an alignment is rerun |
-| Aligned BAMs (`results/align/`) | ≈ 0.75 TB | ≈ 1 byte per base |
-| Sort temporary files | ≈ 50–80 GB per running alignment | removed when the sort finishes |
-| LOCATE, sTELLeR and comparison results | < 50 GB | LOCATE's temporary directories are deleted (`keep_tmp: false`) |
+| Aligned BAMs (`results/align/`) | ≈ 1.4 TB | *measured* 1.4 TB for all 13 (59–172 GB per sample; about 2 GB per Gbp of reads): `-Y` keeps the full read sequence in supplementary alignments |
+| Sort temporary files | ≈ 130–170 GB per running alignment (*measured*: 10 GB files, about one per 0.8 million reads) | removed when the sort finishes |
+| LOCATE, TLDR and comparison results | < 50 GB | LOCATE's temporary directories are deleted (`keep_tmp: false`) |
 | Genome, annotation, conda environments | ≈ 30 GB | |
-| **Total** | **≈ 1.6 TB** | |
+| **Total** | **≈ 2.5 TB** | |
 | *Methylation only:* fast5 (`--fast5`) | ≈ 9 TB | most of the tarballs' size |
 | *Methylation only:* pod5 | ≈ 0.5–1 TB per sample | delete per sample with `basecall_5mC.sh --clean` |
 | *Methylation only:* Dorado BAMs + realigned BAMs with MM/ML tags | ≈ 2 TB | replace the FASTQ-based BAMs; plus modkit bedMethyl files, a few GB per sample |
 
-### Runtime (estimates)
+### Runtime
 
 | Step | Estimate | Basis |
 |---|---|---|
 | Download, 9.85 TB | 1–5 days | network-bound: 23 h at 120 MB/s overall, 4.5 days at 25 MB/s. EBI streams often reach 20–100 MB/s each; more parallel jobs can trigger EBI throttling (see above) |
-| RepeatMasker with the 12-sequence library (once) | 2–6 h on 32 cores | small library, whole mm10 genome |
-| Alignment, minimap2 `map-ont` | ≈ 1,500–2,000 CPU hours in total; 6–12 h per sample on 16 threads | roughly 2–3 CPU hours per Gbp of ONT reads against a mammalian genome |
-| LOCATE | several hours per sample on 16 threads (guess) | no mouse benchmark; depends on the number of candidate clusters |
-| sTELLeR | 1–2 h per sample | single-threaded, fast |
+| RepeatMasker with the 12-sequence library (once) | 1.4 h on 32 cores | *measured* |
+| Alignment, minimap2 `map-ont` | ≈ 2,700 CPU hours in total; 4.6–17.7 h per sample on 16 threads; 7 days for all 13 one at a time | *measured* on all 13: 4.6 h (MEF, 36 Gbp) to 17.7 h (miPSC_CTRL_1, 80 Gbp), ≈ 0.23 h or 3.6 CPU hours per Gbp |
+| LOCATE | 1.2–2.7 h per sample on 16 threads | *measured* on all 13 samples |
 | TLDR | about a day on 16 threads (guess) | one job over all 13 BAMs; Exonerate per read, but only 12 TE consensus sequences |
 | merge_calls, annotation, IGV slices, summaries | 1–3 h | reads depth from all 13 BAMs at every site |
 | `compare_to_paper.py` | < 1 min | |
-| **Workflow in total** | **≈ 4–6 days on 32 cores / 128 GB; about half that on 64 cores / 256 GB** | alignment dominates |
+| **Workflow in total** | **≈ 8–9 days with one alignment at a time; about half with two side by side (2 × 48 GB reserved, so `mem_mb` ≥ 100000)** | alignment dominates |
 | *Methylation only:* Dorado, R9.4.1 + 5mCG | hours (hac) to about a day (sup) per sample on one data-centre GPU | benchmark one sample first; sup is several times slower than hac |
 | *Methylation only:* modkit pileup | 1–2 h per sample | |
 
-All in all, allow **one to two weeks** from the first download to the comparison, most of it unattended. The workflow can only start once every sample in `samples.csv` has been downloaded. To start earlier, remove the rows of samples still downloading, run, then add them back and run again: only the new samples and the cross-sample steps are redone.
+All in all, allow **two to three weeks** from the first download to the comparison, most of it unattended. The workflow can only start once every sample in `samples.csv` has been downloaded. To start earlier, remove the rows of samples still downloading, run, then add them back and run again: only the new samples and the cross-sample steps are redone.
 
 ## Steps
 
@@ -133,7 +131,6 @@ Differences from the workflow's default config:
 | `platform` (samples.csv) | `ont` (`map-ont`) | R9.4.1 reads |
 | `compare: reference_conditions` | `[parental]` | the paper's de novo definition: one miPSC line, not the MEFs |
 | `compare: known_insertions` | TLDR's `nonref.collection.mm10.chr.bed.gz` | as in the paper |
-| `steller: run` | `true` | a second caller, as no LOCATE models were trained on mouse |
 | `tldr: run`, `te_fasta`, `min_reads`, `keep` | `true`, TLDR's `teref.mouse.fa` unchanged, `1`, `gerdes2022` | the paper's caller, run as in the paper (all BAMs together, `-m 1`, `-n` known insertions) and filtered with its call filters |
 | `annotation: gtf` | UCSC mm10 RefSeq | |
 
@@ -179,7 +176,6 @@ Consensus lengths come from the workflow's TE library (`resources/genome/te.fa`,
 
 - **Different callers.** LOCATE assembles each insertion and filters with machine-learning models trained on human data; TLDR does neither. Exact agreement is not expected, especially for the de novo calls: almost all of them have one spanning read, which is the hardest case for any caller. The paper could PCR-validate only 3 of the 43.
 - **Low parental depth.** The MEFs have about 13× coverage. Parental insertions on few reads that the workflow misses there become false sample-specific calls in the miPSCs; `workflow_specific.tsv` flags these as `paper_MEF_germline`.
-- **sTELLeR** needs 4 or more TE-matching reads, so it confirms germline calls, not de novo ones.
 - **TLDR** is the paper's caller, so `results/tldr/` should come close to the paper's tables, and `caller_consensus.tsv` shows which of them LOCATE also finds. It will not match exactly: the reads were aligned with minimap2 2.28 (the paper: 2.20), MAFFT is 7.525, and TLDR's clusters depend on the order of the reads.
 - **Only 12 TE families** are in the library, as in the paper, so neither tool reports other families (e.g. other ERVs).
 - **Methylation** is off: the ENA FASTQ has no MM/ML tags. To reproduce Fig. 4, download with `--fast5` and run [basecall_5mC.sh](basecall_5mC.sh) (Dorado R9.4.1 model with 5mCG). Then set `input` in `samples.csv` to `<data>/bam/<sample>` and turn on `methylation: run` and `diff: run` (MEF `parental` vs `control`, already set). Check first that your Dorado version still offers the R9.4.1 models (`dorado download --list`).

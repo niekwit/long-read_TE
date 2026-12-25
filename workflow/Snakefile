@@ -12,9 +12,9 @@ Steps:
      NanoComp, alignment QC with samtools, both collected by MultiQC.
   3. LOCATE per sample: detect, assemble, annotate and genotype TE insertions
      (TSV + VCF).
-  3b. Second callers (optional): sTELLeR per sample and/or TLDR on all samples
-     together (as in Gerdes et al. 2022), matched with the LOCATE calls into a
-     consensus (calls found by several callers).
+  3b. Second caller (optional): TLDR on all samples together (as in Gerdes et
+     al. 2022), matched with the LOCATE calls into a consensus (calls found by
+     both callers).
   4. Cross-sample comparison: merge calls into sites and find sample-specific
      (candidate de novo/somatic) insertions with read-depth support in all
      other samples.
@@ -52,7 +52,6 @@ include: "rules/align.smk"
 include: "rules/qc.smk"
 include: "rules/locate.smk"
 include: "rules/compare.smk"
-include: "rules/steller.smk"
 include: "rules/tldr.smk"
 include: "rules/annotate.smk"
 include: "rules/methylation.smk"
