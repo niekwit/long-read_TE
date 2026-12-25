@@ -154,41 +154,16 @@ CSV = CSV.set_index("sample", drop=False)
 SAMPLES = CSV["sample"].tolist()
 CONDITIONS = sorted(set(CSV["condition"]))
 
-# --- optional second caller: sTELLeR -----------------------------------------
-STELLER = {
-    "run": False,
-    "sr": 3,
-    "max_reads": 100,
-    "mapq": 20,
-    "mem_mb": 8000,
-    "style": {},
-    **(config.get("steller") or {}),
-}
-STELLER_RUN = bool(STELLER.get("run", False))
-STELLER_REPO = "https://github.com/kristinebilgrav/sTELLeR.git"
-# 248b95a skips the end of each contig and contigs <= 1 Mb: see KNOWN_ISSUES.md
-STELLER_COMMIT = "248b95a"
-# sTELLeR's --style is used as minimap2 -x map-<style> for the inserted sequence
-_STYLE_BY_PRESET = {
-    "map-ont": "ont",
-    "lr:hq": "ont",
-    "map-hifi": "hifi",
-    "map-pb": "pb",
-}
-STELLER_STYLE = {}
-if STELLER_RUN:
-    for _p in set(CSV["platform"]):
-        _preset = config["align"]["presets"][_p]
-        _style = STELLER.get("style", {}).get(_p) or _STYLE_BY_PRESET.get(_preset)
-        if _style not in ("ont", "hifi", "pb"):
-            raise ValueError(
-                f"steller: no style for platform {_p} (minimap2 preset {_preset}); "
-                f"set steller: style: {{{_p}: ont|hifi|pb}}"
-            )
-        STELLER_STYLE[_p] = _style
+# sTELLeR was removed (memory use of ~100 GB per sample on real data and open
+# bugs); stop with a clear message if an old config still switches it on
+if (config.get("steller") or {}).get("run"):
+    raise ValueError(
+        "steller: sTELLeR has been removed from the workflow; delete the "
+        "steller section from the config (TLDR is the available second caller)"
+    )
 
 
-SECOND_CALLERS = (["steller"] if STELLER_RUN else []) + (["tldr"] if TLDR_RUN else [])
+SECOND_CALLERS = ["tldr"] if TLDR_RUN else []
 
 
 def _expand_source(token, sample):
